@@ -1,0 +1,161 @@
+\documentclass[a4paper,12pt]{article}
+
+% --- Packages ---
+\usepackage[dutch]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{fancyhdr}
+\usepackage{booktabs}
+\usepackage{csquotes}
+\usepackage{cleveref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{parskip}
+\usepackage{geometry}
+\usepackage{lmodern}
+\usepackage{pdflscape}
+
+\usepackage{tikz}
+\usetikzlibrary{shapes, arrows.meta, positioning, calc, fit, backgrounds}
+\usepackage{circuitikz}
+
+\linespread{1.2}
+\setlength{\parindent}{0pt}
+\geometry{margin=2.5cm}
+
+\lstset{
+	basicstyle=\ttfamily\small,
+	keywordstyle=\color{blue},
+	commentstyle=\color{gray},
+	tabsize=2,   
+	numbers=left,
+	numberstyle=\tiny,
+	frame=single,
+	breaklines=true,
+	captionpos=b,
+	xleftmargin=2em
+}
+
+% --- Page style ---
+\pagestyle{fancy}
+\fancyhf{}
+
+\fancyhead[L]{\textbf{Labo 1 - CUDA}}
+\fancyfoot[L]{AJ 25–26}
+\fancyfoot[C]{Robin De Vos, Anthony Tacquet, Isaak Vervenne}
+\fancyfoot[R]{\thepage}
+\setlength{\headheight}{15pt}
+
+
+\title{Labo 1 - CUDA}
+\author{Robin De Vos (MEIECFS)\\ Anthony Tacquet (MEISWE)\\ Isaak Vervenne (MEISWE)}
+\date{Februari 2026}
+
+
+
+\begin{document}
+
+% --- Title page (no headers/footers) ---
+\begin{titlepage}
+	\begin{figure}[t]
+		\begin{center}
+			\includegraphics[width=5cm]{images/logo-eps-converted-to.pdf}
+		\end{center}
+		
+	\end{figure}
+	\maketitle
+	\thispagestyle{empty}
+\end{titlepage}
+
+\newpage
+
+\section{Wat is er gerealiseerd?}
+In dit labo hebben we code geschreven om alle items in een array, omgekeerd terug te geven. Elke thread in onze 1 dim block zal een verschillende waarde nemen uit array a en deze op de omgekeerde positie op slaan in array b.
+
+Onze code houdt rekening met mogelijke offset problemen mocht er een configuratie verschillend van een enkele block met n threads gebruikt worden.
+
+\begin{lstlisting}[language=c, caption=Code voor het verwisselen van de items in een array]
+	__global__ void flip(int *a, int *b, int n) {
+		int idx = threadIdx.x + blockIdx.x * blockDim.x;
+		if (idx < n) {
+			b[idx] = a[n - idx - 1];
+		}
+	}
+\end{lstlisting}
+
+
+\section{Problemen}
+Deze opgave ging vrij vlot, bij de tweede compile werkte de code al, we hadden een kleine fout gemaakt bij het indexen van de array waarbij we -1 vergeten waren. Dit probleem hebben we uiteindelijk snel opgelost.
+
+\section{Vragen}
+\subsection{What is the largest possible block size (max. threads per block)?}
+Dit is afhankelijke van de gpu architectuur en voor huidige gpu's is dit 1024 threads per block.
+
+% \begin{figure}[H]
+% \centering
+% \includegraphics[width=0.8\textwidth]{./images/Vraag1.png}
+% \caption{KCPSM6 en programma ROM (Basisconfiguratie)}
+% \label{fig:KCPSM6_basis}
+% \end{figure}
+\newpage
+
+\section{Appendix}
+\subsection{Volledige code}
+\begin{lstlisting}[language=c, caption=Volledige code]
+	#include <iostream>
+#include <cuda_runtime.h>
+
+// CUDA kernel to add two arrays
+__global__ void flip(int *a, int *b, int n) {
+    int idx = threadIdx.x + blockIdx.x * blockDim.x;
+    if (idx < n) {
+        b[idx] = a[n - idx - 1];
+    }
+}
+
+int main() {
+    const int N = 9;
+    int a[N], b[N];
+    int *d_a, *d_b;
+
+    // Initialize host arrays
+    for (int i = 0; i < N; i++) {
+        a[i] = i;
+    }
+
+    // Allocate device memory
+    cudaMalloc((void**)&d_a, N * sizeof(int));
+    cudaMalloc((void**)&d_b, N * sizeof(int));
+
+    // Copy data from host to device
+    cudaMemcpy(d_a, a, N * sizeof(int), cudaMemcpyHostToDevice);
+
+    // Launch kernel (1 block of N threads)
+    flip<<<1, N>>>(d_a, d_b, N);
+
+    // Copy result back to host
+    cudaMemcpy(b, d_b, N * sizeof(int), cudaMemcpyDeviceToHost);
+
+    // Print results
+    std::cout << "Original: \t";
+    for (int i = 0; i < N; i++) {
+        std::cout << a[i] << " ";
+    }
+    std::cout << std::endl;
+    std::cout << "Result: \t";
+    for (int i = 0; i < N; i++) {
+        std::cout << b[i] << " ";
+    }
+    std::cout << std::endl;
+
+    // Free device memory
+    cudaFree(d_a);
+    cudaFree(d_b);
+
+    return 0;
+}
+\end{lstlisting}
+
+\end{document}
