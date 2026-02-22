@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <chrono>
 #include <time.h>
+#include <fstream>
 
 // CUDA kernel to add two arrays
 __global__ void max_gpu(int *a, int *r, int n) {
@@ -179,28 +180,37 @@ float measurement_gpu_reduction(int p) {
     return ms;
 }
 
-void run_measurements() {
+void write_to_csv(std::ofstream csv_file, float r_cpu, float r_gpu, float r_gpu_red)
+{   
+      csv_file << r_cpu << "," << r_gpu << "," << r_gpu_red << "," << "\n";
+}
 
-    int count = 0;
+void run_measurements(std::ofstream csv_file) {
+    int measurements = 5;
     for (int i = 2; i < 20; i++) {
         int r_cpu = 0;
         int r_gpu = 0;
         int r_gpu_red = 0;
-        for(int j= 0; j < 5;j++){
+        for(int j= 0; j < measurements;j++){
             r_cpu += measurement_cpu(i);
             r_gpu += measurement_gpu(i);
             r_gpu_red += measurement_gpu_reduction(i);
         }
-        std::cout<<i<<std::endl;
-        std::cout<<r_cpu/5<<std::endl;
-        std::cout<<r_gpu/5<<std::endl;
-        std::cout<<r_gpu_red/5<<std::endl;
+        std::cout<<"Power of: "<<i<<std::endl;
+        std::cout<<r_cpu/measurements<<std::endl;
+        std::cout<<r_gpu/measurements<<std::endl;
+        std::cout<<r_gpu_red/measurements<<std::endl;
+        
+        write_to_csv(csv_file, r_cpu/measurements, r_gpu/measurements, r_gpu_red/measurements);
     }
-
-
-
 }
 
 int main() {
-    run_measurements()
+    std::ofstream csv_file;
+    csv_file.open("example.csv");
+    csv_file << "cpu, gpu, gpu_red,\n";
+      
+    run_measurements(csv_file)
+    
+    csv_file.close();
 }
