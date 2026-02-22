@@ -42,15 +42,15 @@
 \pagestyle{fancy}
 \fancyhf{}
 
-\fancyhead[L]{\textbf{Labo 1 - CUDA}}
+\fancyhead[L]{\textbf{Labo 2 - Race Conditions}}
 \fancyfoot[L]{AJ 25–26}
-\fancyfoot[C]{Robin De Vos, Anthony Tacquet, Isaak Vervenne}
+\fancyfoot[C]{Robin De Vos, Anthony Tacquet}
 \fancyfoot[R]{\thepage}
 \setlength{\headheight}{15pt}
 
 
-\title{Labo 1 - CUDA}
-\author{Robin De Vos (MEIECFS)\\ Anthony Tacquet (MEISWE)\\ Isaak Vervenne (MEISWE)}
+\title{Labo 2 - Race Conditions}
+\author{Robin De Vos (MEIECFS)\\ Anthony Tacquet (MEISWE)}
 \date{Februari 2026}
 
 
@@ -72,26 +72,45 @@
 \newpage
 
 \section{Context}
-Describe the problem statement/goal of the lab.
+% Describe the problem statement/goal of the lab.
+The goal of this lab exercise was to code in CUDA a way to find the maximum value in an array using the reduction technique explained in the Powerpoint slides. The assignment further requires of us to think further and also explain possible issues if the array becomes too large as well as think of a way to implement the reduction methodology for two dimensional arrays
+
+In order to clearly visualize the advantage of using a GPU and GPU reduction technique we included some visual aids within this report.
 
 \subsection{Is the result correct?}
+No clue yet mate
 
 \subsection{How does time increase as a function of input size?}
+Show some graphs here, maybe a small table? Even tho the professor asked to minimize the use of tables
 
 \subsection{What happens if the input is larger than 2048 (how would you ensure correct calculation and are there additional synchronization steps)?}
+When the input array is larger than 2048 would mean we would need more than 1024 threads within our single block, this is not possible so we need to split the work over multiple blocks.
+
+Parsing multiple blocks to our method will not guarantee correct working of our program since we cannot synchronize the threads across multiple blocks, we can only synchronize threads within a block.
+
+In our solution we parsed an array for the results instead of a single result. That way each block can find it's max value in a portion of the array without interference of the other blocks (prevent data races). When this result array has been filled with the local max values of each separate block we can calculate the max value within this array, this can be done either on the cpu, gpu or gpu using reduction again.
 
 \subsection{Consider calling the kernel with much less threads than there are data elements. For example, one tenth. How would you ensure all elements get processed?}
+In order to accomplish such a task we would likely need to work with sequential processing which would most likely defeat the purpose of our gpu and would largely worsen our gained processing time.
 
 \subsection{How would you tackle a 2D array?}
+We could implement a two dimensional block in code, a well thought through process for finding the max should be considered in this scenario, we could reuse the idea of finding the max using idx and idx + i where i is the step size which halves every iterative procedure, and starts as half the length of the x dimension of the block.
+
+Check if this is actually possible - Anthony
+
 
 \section{Methodology}
-Explain how you tackle the problem and how the code works.
+% Explain how you tackle the problem and how the code works.
+
+Show some code snippets with explanation, not the whole code this can be added as a attachment
 
 
 \section{Observations/results}
-From your experiments what do you observe and link this to your expectations/understanding of  GPU programming.
+% From your experiments what do you observe and link this to your expectations/understanding of  GPU programming.
 
 \section{Conclusion}
+We encountered some issues when trying to synchronize threads across multiple blocks which we found out through asking our professor if this was even possible, this was in fact not.
 
+Since we tried to minimize the use of GPT-models we had to really understand the working of our program which learned us a lot about how CUDA handles threads and blocks as well as how to best work for parallelizing code.
 	
 \end{document}
