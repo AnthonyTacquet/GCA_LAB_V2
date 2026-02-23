@@ -54,9 +54,6 @@ float measure_cpu(int p) {
     std::cout << "Max CPU: " << r << " " << std::endl;
     std::cout << "Elapsed time: " << elapsed_seconds.count() *1000 << std::endl;
 
-    cudaFree(d_a);
-    cudaFree(d_r);
-
     return ms;
 }
 
@@ -120,7 +117,7 @@ float measure_gpu(int p) {
     return ms;
 }
 
-float measurement_gpu_reduction(int p) {
+float measure_gpu_reduction(int p) {
     const int N = pow(2, p);
     int a[N];
     int r;
@@ -177,24 +174,25 @@ float measurement_gpu_reduction(int p) {
     cudaFree(d_a);
     cudaFree(d_res);
 
+    std::cout << "TEST: " << ms << std::endl;
     return ms;
 }
 
-void write_to_csv(std::ofstream csv_file, float r_cpu, float r_gpu, float r_gpu_red)
+void write_to_csv(std::ofstream &csv_file, float r_cpu, float r_gpu, float r_gpu_red)
 {   
       csv_file << r_cpu << "," << r_gpu << "," << r_gpu_red << "," << "\n";
 }
 
-void run_measurements(std::ofstream csv_file) {
+void run_measurements(std::ofstream &csv_file) {
     int measurements = 5;
     for (int i = 2; i < 20; i++) {
-        int r_cpu = 0;
-        int r_gpu = 0;
-        int r_gpu_red = 0;
+        float r_cpu = 0;
+        float r_gpu = 0;
+        float r_gpu_red = 0;
         for(int j= 0; j < measurements;j++){
-            r_cpu += measurement_cpu(i);
-            r_gpu += measurement_gpu(i);
-            r_gpu_red += measurement_gpu_reduction(i);
+            r_cpu += measure_cpu(i);
+            r_gpu += measure_gpu(i);
+            r_gpu_red += measure_gpu_reduction(i);
         }
         std::cout<<"Power of: "<<i<<std::endl;
         std::cout<<r_cpu/measurements<<std::endl;
@@ -207,10 +205,10 @@ void run_measurements(std::ofstream csv_file) {
 
 int main() {
     std::ofstream csv_file;
-    csv_file.open("example.csv");
+    csv_file.open("data.csv");
     csv_file << "cpu, gpu, gpu_red,\n";
       
-    run_measurements(csv_file)
+    run_measurements(csv_file);
     
     csv_file.close();
 }
