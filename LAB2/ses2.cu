@@ -51,6 +51,8 @@ float measure_cpu(int p) {
     const auto end = std::chrono::steady_clock::now();
     std::chrono::duration<double> elapsed_seconds{end-start};
 
+    ms = elapsed_seconds.count() * 1000;
+
     std::cout << "Max CPU: " << r << " " << std::endl;
     std::cout << "Elapsed time: " << elapsed_seconds.count() *1000 << std::endl;
 
@@ -174,7 +176,6 @@ float measure_gpu_reduction(int p) {
     cudaFree(d_a);
     cudaFree(d_res);
 
-    std::cout << "TEST: " << ms << std::endl;
     return ms;
 }
 
