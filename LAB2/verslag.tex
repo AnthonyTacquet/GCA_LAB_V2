@@ -91,12 +91,15 @@ Parsing multiple blocks to our method will not guarantee correct working of our 
 In our solution we parsed an array for the results instead of a single result. That way each block can find it's max value in a portion of the array without interference of the other blocks (prevent data races). When this result array has been filled with the local max values of each separate block we can calculate the max value within this array, this can be done either on the cpu, gpu or gpu using reduction again.
 
 \subsection{Consider calling the kernel with much less threads than there are data elements. For example, one tenth. How would you ensure all elements get processed?}
-In order to accomplish such a task we would likely need to work with sequential processing which would most likely defeat the purpose of our gpu and would largely worsen our gained processing time.
-
+We can utilize a grid-stride loop, where the stride is equal to the total number of threads in the grid. This allows each thread to perform multiple comparisons sequentially by using the stride as an offset. For example, Thread 1 would process the element at index 1, then index 1 + stride, then 1 + (2*stride), and so on. This however would result in a slower execution than just having anough threads but is still a viable solution to ensure all elements get processed.
 \subsection{How would you tackle a 2D array?}
 We could implement a two dimensional block in code, a well thought through process for finding the max should be considered in this scenario, we could reuse the idea of finding the max using idx and idx + i where i is the step size which halves every iterative procedure, and starts as half the length of the x dimension of the block.
+ An alternative approach would be to first convert the 2D array into a 1D array and then apply the same reduction technique as we would for a 1D array.
+
 
 Check if this is actually possible - Anthony
+
+Pretty sure it could work since gemini confirmed 2d blocks are possible and it talked about parrallel reduction being what you were describing - Robin 
 
 
 \section{Methodology}
@@ -112,5 +115,209 @@ Show some code snippets with explanation, not the whole code this can be added a
 We encountered some issues when trying to synchronize threads across multiple blocks which we found out through asking our professor if this was even possible, this was in fact not.
 
 Since we tried to minimize the use of GPT-models we had to really understand the working of our program which learned us a lot about how CUDA handles threads and blocks as well as how to best work for parallelizing code.
-	
+\section{Appendix}
+\subsection{Code}
+\begin{lstlisting}[language=C++, caption={CUDA  Code}]
+
+	#include <iostream>
+#include <cuda_runtime.h>
+#include <cstdlib>
+#include <chrono>
+#include <time.h>
+#include <fstream>
+
+// CUDA kernel to add two arrays
+__global__ void max_gpu(int *a, int *r, int n) {
+    int idx = threadIdx.x + blockIdx.x * blockDim.x;
+    if (idx < n) {
+        atomicMax(r, a[idx]);
+    }
+}
+
+__global__ void max_gpu_reduction(int *a, int *r, int n) {
+    int idx = threadIdx.x + blockIdx.x * blockDim.x;
+    if (idx < n) {
+        // Shift naar recht is delen door 2, beetje sneller dan /= 2
+        for (int i = blockDim.x; i > 0; i >>= 1) {
+            a[idx] = max(a[idx], a[idx + i]);
+            __syncthreads();
+        }
+    }
+    r[blockIdx.x] = a[blockIdx.x * blockDim.x];
+}
+
+void max_cpu(int *a, int *r, int n) {
+    *r = 0;
+    for (int i = 0; i < n; i++) {
+        if (a[i] > *r)
+            *r = a[i];
+    }
+}
+
+float measure_cpu(int p) {
+    const int N = pow(2, p);
+    int a[N];
+    int r;
+    float ms = 0;
+
+    srand(time(NULL));
+
+    // Initialize host arrays
+    for (int i = 0; i < N; i++) {
+        a[i] = std::rand() % 10000000;
+    }
+
+    const auto start = std::chrono::steady_clock::now();
+    max_cpu(a, &r, N);
+    const auto end = std::chrono::steady_clock::now();
+    std::chrono::duration<double> elapsed_seconds{end-start};
+
+    ms = elapsed_seconds.count() * 1000;
+
+    std::cout << "Max CPU: " << r << " " << std::endl;
+    std::cout << "Elapsed time: " << elapsed_seconds.count() *1000 << std::endl;
+
+    return ms;
+}
+
+float measure_gpu(int p) {
+    const int N = pow(2, p);
+    int a[N];
+    int r;
+    int *d_a;
+    int *d_r;
+    float ms = 0;
+
+    srand(time(NULL));
+
+    // Initialize host arrays
+    for (int i = 0; i < N; i++) {
+        a[i] = std::rand() % 10000000;
+    }
+
+    // Allocate device memory
+    cudaMalloc((void**)&d_a, N * sizeof(int));
+    cudaMalloc((void**)&d_r, sizeof(int));
+
+    // Copy data from host to device
+    cudaMemcpy(d_a, a, N * sizeof(int), cudaMemcpyHostToDevice);
+    int initial_value = INT_MIN;
+    cudaMemcpy(d_r, &initial_value, sizeof(int), cudaMemcpyHostToDevice);
+
+    cudaEvent_t start_cuda, stop_cuda;
+    cudaEventCreate(&start_cuda);
+    cudaEventCreate(&stop_cuda);
+    cudaEventRecord(start_cuda);
+
+    if (p < 11){
+        max_gpu<<<1, N>>>(d_a, d_r, N);
+    } else {
+        max_gpu<<<pow(2, p - 10), 1024>>>(d_a, d_r, N);
+    }
+
+    cudaMemcpy(&r, d_r, sizeof(int), cudaMemcpyDeviceToHost);
+
+    cudaDeviceSynchronize();
+    cudaEventRecord(stop_cuda);
+    cudaEventSynchronize(stop_cuda);
+    cudaEventElapsedTime(&ms, start_cuda, stop_cuda);
+
+    std::cout << "Max GPU: " << r << " " << std::endl;
+    std::cout << "Elapsed time: " << ms << std::endl;
+
+    // Free device memory
+    cudaFree(d_a);
+    cudaFree(d_r);
+
+    return ms;
+}
+
+float measure_gpu_reduction(int p) {
+    const int N = pow(2, p);
+    int a[N];
+    int r;
+    int N_res = pow(2, p - 11);
+    int res[N_res];
+    int *d_a;
+    int *d_res;
+    float ms = 0;
+
+    srand(time(NULL));
+
+    // Initialize host arrays
+    for (int i = 0; i < N; i++) {
+        a[i] = std::rand() % 10000000;
+    }
+
+    // Allocate device memory
+    cudaMalloc((void**)&d_a, N * sizeof(int));
+    cudaMalloc((void**)&d_res, N_res * sizeof(int));
+
+    // Copy data from host to device
+    cudaMemcpy(d_a, a, N * sizeof(int), cudaMemcpyHostToDevice);
+    int initial_value = INT_MIN;
+
+    cudaEvent_t start_cuda, stop_cuda;
+    cudaEventCreate(&start_cuda);
+    cudaEventCreate(&stop_cuda);
+    cudaEventRecord(start_cuda);
+    
+    if (p < 12){
+        max_gpu_reduction<<<1, N/2>>>(d_a, d_res, N);
+    } else {
+        max_gpu_reduction<<<N_res, 1024>>>(d_a, d_res, N);
+    }
+
+    cudaMemcpy(res, d_res, N_res * sizeof(int), cudaMemcpyDeviceToHost);
+    max_cpu(res, &r, N_res);
+
+    cudaDeviceSynchronize();
+    cudaEventRecord(stop_cuda);
+    cudaEventSynchronize(stop_cuda);
+    cudaEventElapsedTime(&ms, start_cuda, stop_cuda);
+
+    std::cout << "Max GPU reduction: " << r << " " << std::endl;
+    std::cout << "Elapsed time: " << ms << std::endl;
+
+    // Free device memory
+    cudaFree(d_a);
+    cudaFree(d_res);
+
+    return ms;
+}
+
+void write_to_csv(std::ofstream &csv_file, float r_cpu, float r_gpu, float r_gpu_red)
+{   
+      csv_file << r_cpu << "," << r_gpu << "," << r_gpu_red << "," << "\n";
+}
+
+void run_measurements(std::ofstream &csv_file) {
+    int measurements = 5;
+    for (int i = 2; i < 20; i++) {
+        float r_cpu = 0;
+        float r_gpu = 0;
+        float r_gpu_red = 0;
+        for(int j= 0; j < measurements;j++){
+            r_cpu += measure_cpu(i);
+            r_gpu += measure_gpu(i);
+            r_gpu_red += measure_gpu_reduction(i);
+        }
+        std::cout<<"Power of: "<<i<<std::endl;
+        std::cout<<r_cpu/measurements<<std::endl;
+        std::cout<<r_gpu/measurements<<std::endl;
+        std::cout<<r_gpu_red/measurements<<std::endl;
+        
+        write_to_csv(csv_file, r_cpu/measurements, r_gpu/measurements, r_gpu_red/measurements);
+    }
+}
+
+int main() {
+    std::ofstream csv_file;
+    csv_file.open("data.csv");
+    csv_file << "cpu, gpu, gpu_red,\n";
+      
+    run_measurements(csv_file);
+    
+    csv_file.close();
+\end{lstlisting}
 \end{document}
