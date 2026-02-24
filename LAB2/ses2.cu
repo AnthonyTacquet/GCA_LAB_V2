@@ -136,11 +136,6 @@ float measure_gpu_reduction(int p) {
     cudaMemcpy(d_a, a, N * sizeof(int), cudaMemcpyHostToDevice);
     int initial_value = INT_MIN;
 
-    const auto start = std::chrono::steady_clock::now();
-    max_cpu(a, &r, N);
-    const auto end = std::chrono::steady_clock::now();
-    std::chrono::duration<double> elapsed_seconds{end-start};
-
     cudaEvent_t start_cuda, stop_cuda;
     cudaEventCreate(&start_cuda);
     cudaEventCreate(&stop_cuda);
@@ -152,9 +147,8 @@ float measure_gpu_reduction(int p) {
         max_gpu_reduction<<<N_res, 1024>>>(d_a, d_res, N);
     }
 
-    max_cpu(res, &r, N_res);
-
     cudaMemcpy(res, d_res, N_res * sizeof(int), cudaMemcpyDeviceToHost);
+    max_cpu(res, &r, N_res);
 
     cudaDeviceSynchronize();
     cudaEventRecord(stop_cuda);
