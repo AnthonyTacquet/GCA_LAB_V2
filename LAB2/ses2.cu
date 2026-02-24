@@ -81,14 +81,6 @@ float measure_gpu(int p) {
     int initial_value = INT_MIN;
     cudaMemcpy(d_r, &initial_value, sizeof(int), cudaMemcpyHostToDevice);
 
-    const auto start = std::chrono::steady_clock::now();
-    max_cpu(a, &r, N);
-    const auto end = std::chrono::steady_clock::now();
-    std::chrono::duration<double> elapsed_seconds{end-start};
-
-    std::cout << "Max CPU: " << r << " " << std::endl;
-    std::cout << "Elapsed time: " << elapsed_seconds.count() *1000 << std::endl;
-
     cudaEvent_t start_cuda, stop_cuda;
     cudaEventCreate(&start_cuda);
     cudaEventCreate(&stop_cuda);
