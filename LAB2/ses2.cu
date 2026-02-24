@@ -151,7 +151,7 @@ float measure_gpu_reduction(int p) {
     for (int i = 0; i < N; i++)
         a[i] = std::rand() % 10000000;
 
-    // Copy to device — reduction is done in-place so we
+    // Copy to device, reduction is done in-place so we
     int *d_a;
     cudaMalloc(&d_a, N * sizeof(int));
     cudaMemcpy(d_a, a, N * sizeof(int), cudaMemcpyHostToDevice);
