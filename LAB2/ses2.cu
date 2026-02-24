@@ -17,14 +17,9 @@ __global__ void max_gpu(int *a, int *r, int n) {
 }
 
 // ---------------------------------------------------------
-// Kernel 2: parallel reduction per block, writes one result
-//           per block into r[blockIdx.x]
-// ---------------------------------------------------------
-// ---------------------------------------------------------
 // Kernel 2: One pass of the reduction: each thread merges 
 //           element i with element i+stride, writing the 
-//           result back in-place. No shared memory used — 
-//           all accesses go to global memory.
+//           result back in-place.
 // ---------------------------------------------------------
 __global__ void max_reduce_pass(int *a, int n, int stride) {
     int idx = threadIdx.x + blockIdx.x * blockDim.x;
@@ -83,7 +78,7 @@ float measure_gpu(int p) {
 
     cudaMemcpy(d_a, a, N * sizeof(int), cudaMemcpyHostToDevice);
 
-    // FIX: initialise result to INT_MIN so atomicMax works correctly
+    // INT_MIN initialized as d_r, is used in max function in max_gpu
     int init = INT_MIN;
     cudaMemcpy(d_r, &init, sizeof(int), cudaMemcpyHostToDevice);
 
@@ -98,7 +93,6 @@ float measure_gpu(int p) {
         max_gpu<<<(int)pow(2, p - 10), 1024>>>(d_a, d_r, N);
     }
 
-    // FIX: synchronise BEFORE copying result back, and record stop AFTER sync
     cudaDeviceSynchronize();
     cudaEventRecord(stop_cuda);
     cudaEventSynchronize(stop_cuda);
@@ -106,7 +100,7 @@ float measure_gpu(int p) {
     float ms = 0;
     cudaEventElapsedTime(&ms, start_cuda, stop_cuda);
 
-    // FIX: copy result only after kernel has finished
+    // Cpy result only after kernel has finished
     cudaMemcpy(&r, d_r, sizeof(int), cudaMemcpyDeviceToHost);
 
     std::cout << "Max GPU: " << r << std::endl;
@@ -133,6 +127,7 @@ int max_gpu_reduction_global(int *d_a, int n) {
 
         // If active was odd the last element has no partner yet;
         // copy it into slot 0 so it isn't lost.
+        // Should be unnessecary since we always use powers of two
         if (active % 2 != 0) {
             // reuse a single-thread kernel call for the straggler
             max_reduce_pass<<<1, 1>>>(d_a, active, stride);
@@ -157,7 +152,6 @@ float measure_gpu_reduction(int p) {
         a[i] = std::rand() % 10000000;
 
     // Copy to device — reduction is done in-place so we
-    // work on a copy to preserve the original if needed
     int *d_a;
     cudaMalloc(&d_a, N * sizeof(int));
     cudaMemcpy(d_a, a, N * sizeof(int), cudaMemcpyHostToDevice);
@@ -172,10 +166,11 @@ float measure_gpu_reduction(int p) {
 
     cudaEventRecord(stop);
     cudaEventSynchronize(stop);
+
     float ms = 0;
     cudaEventElapsedTime(&ms, start, stop);
 
-    // CPU reference
+    // CPU reference, EXTRA
     int cpu_max = INT_MIN;
     for (int i = 0; i < N; i++)
         if (a[i] > cpu_max) cpu_max = a[i];
@@ -201,12 +196,19 @@ void write_to_csv(std::ofstream &csv_file, float r_cpu, float r_gpu, float r_gpu
 void run_measurements(std::ofstream &csv_file) {
     for (int i = 1; i < 20; i++) {
         std::cout << "\n=== POWER OF: " << i << " (N=" << (int)pow(2,i) << ") ===" << std::endl;
-        float t_cpu     = measure_cpu(i);
-        float t_gpu     = measure_gpu(i);
-        float t_gpu_red = measure_gpu_reduction(i);
 
-        // FIX: actually write the results to the CSV
-        write_to_csv(csv_file, t_cpu, t_gpu, t_gpu_red);
+        int count = 5;
+        float avg_t_cpu = 0;
+        float avg_t_gpu = 0;
+        float avg_t_gpu_red = 0;
+
+        for (int j = 0; j < count; j++){
+            avg_t_cpu += measure_cpu(i);
+            avg_t_gpu += measure_gpu(i);
+            avg_t_gpu_red += measure_gpu_reduction(i);
+        }
+
+        write_to_csv(csv_file, avg_t_cpu/count , avg_t_gpu/count, avg_t_gpu_red/count);
     }
 }
 
