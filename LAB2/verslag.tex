@@ -135,7 +135,7 @@ If we assume the while loop is executing its first iteration we can assume $acti
 
 Since we wanted to provide an easier comparison between GPU reduction and the simple GPU and CPU algorithms these can be found in listing \ref{lst:gpu} and \ref{lst:cpu} respectively. The complete code can be found in section \ref{subsec:code}.
 
-\begin{lstlisting}[float, language=CUDA, label=lst:gpu, caption={Code snippet, working of the reduction algorithm}]
+\begin{lstlisting}[float, language=CUDA, label=lst:gpu, caption={Code snippet, working of the atomicMax GPU implementation}]
 	__global__ void max_gpu(int *a, int *r, int n) {
 		int idx = threadIdx.x + blockIdx.x * blockDim.x;
 		if (idx < n) {
@@ -144,7 +144,7 @@ Since we wanted to provide an easier comparison between GPU reduction and the si
 	}
 \end{lstlisting}
 
-\begin{lstlisting}[float, language=CUDA, label=lst:cpu, caption={Code snippet, working of the reduction algorithm}]
+\begin{lstlisting}[float, language=CUDA, label=lst:cpu, caption={Code snippet, working of  CPU implentation}]
 	void max_cpu(int *a, int *r, int n) {
 		*r = INT_MIN;
 		for (int i = 0; i < n; i++) {
@@ -160,7 +160,7 @@ Our code output for all three coding solutions (cpu, gpu and gpu reduction) show
 \subsection{How does time increase as a function of input size?}
 If we take a closer look at figure \ref{fig:plot} we can clearly see that the CPU is way faster in finding the maximum value in an array when the array is relatively small. 
 
-Strangely the GPU (atomicMax) takes a long time to compute the maximum value for an array of size $2^1$ which is merely an array of length 2. The most obvious explanation could be a bug in our code or something's going on during our duration measurement.
+Strangely the GPU (atomicMax) takes a long time to compute the maximum value for an array of size $2^1$ which is merely an array of length 2. The most obvious explanation could be a bug in our code or something's going wrong during our duration measurement (likely creating an outlier).
 
 
 It should be noted that we took an average of 5 measurements of each array size for each of the displayed techniques in order to provide an accurate representation. 
@@ -197,7 +197,7 @@ While working on this lab we learned a lot more of how CUDA works as well as exp
 We assumed the GPU would be faster than the CPU for this task, we clearly underestimated the speed of the CPU for sequential tasks compared to the speed of the GPU.
 
 \section{Conclusion}
-The whole purpose of this lab was to avoid race conditions, still we e encountered some issues when trying to synchronize threads across multiple blocks which we found out through asking our professor if this was even possible, this was in fact not.
+The whole purpose of this lab was to avoid race conditions, still we encountered some issues when trying to synchronize threads across multiple blocks which we found out through asking our professor if this was even possible, this was in fact not.
 
 Since we tried to minimize the use of GPT-models we had to really understand the working of our program which learned us a lot about how CUDA handles threads and blocks as well as how to best work for parallelizing code. In the end we did have to rely on GPT-models after hours of searching for bugs.
 
