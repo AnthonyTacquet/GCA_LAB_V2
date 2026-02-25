@@ -79,14 +79,14 @@
 
 \section{Context}
 % Describe the problem statement/goal of the lab.
-The goal of this lab exercise was to code in CUDA and find the maximum value in an array using the reduction technique explained in the Powerpoint slides. This assignment further requires of us to think bigger and also explain possible issues that would occur when the array becomes too large as well as think of a way to implement the reduction methodology for two dimensional arrays
+The goal of this lab exercise was to code in CUDA and find the maximum value in an array using the reduction technique explained in the Powerpoint slides. This assignment further requires of us to think bigger and also explain possible issues that would occur when the array becomes too large to handle for a single block as well as think of a way to implement the reduction methodology for two dimensional arrays.
 
-In order to clearly visualize the advantage of using a GPU and GPU reduction technique we included some visual aids within this report.
+In order to clearly visualize the advantage of using a GPU and GPU reduction technique we included a visual aid (graph) within this report.
 
 
 \section{Methodology}
 % Explain how you tackle the problem and how the code works.
-We solved the reduction algorithm by working with strides, our initial stride has a value of half the length of the array $stride=\frac{len(array)}{2}$. We halve the stride by 2 each iteration and pass it to our CUDA device while $stride  > 1$. In essence what our code does is compare the first halve of the array with the second halve and save the maximum values in the first halve, next iteration we work in quarters, so the first quarter is compared to the second quarter of the array and the maximum values are saved in the first quarter. This halving process continues until our stride is less than one meaning that the first value in our array will contain the maximum value found in our original array. The working of this code can be seen in listing \ref{lst:reduction}.
+We solved the reduction algorithm by working with strides, our initial \texttt{stride} has a value of half the length of the array, $stride=\frac{len(array)}{2}$. We halve the \texttt{stride} by two each iteration and pass it to our CUDA device while $stride  > 1$. In essence what our code does is compare the first halve of the array with the second halve and save the maximum values in the first halve. Next iteration we work in quarters, so the first quarter is compared to the second quarter of the array and the maximum values are saved in the first quarter. This halving process continues until our \texttt{stride} is less than one, meaning that the first value in our array will contain the maximum value found in our original array. The working of this code can be seen in listing \ref{lst:reduction}.
 
 \begin{lstlisting}[float, language=CUDA, label=lst:reduction, caption={Code snippet, working of the reduction algorithm}]
 __global__ void max_reduce_pass(int *a, int n, int stride) {
@@ -125,15 +125,15 @@ int max_gpu_reduction_global(int *d_a, int n) {
 
 \end{lstlisting}
 
-As you might have noticed our code has a mechanism in place for when our array becomes larger than 2048 (requires additional blocks). With a simple example this can be illustrated, take stride 2048 which is halve of active and active is 4096. Clearly a stride of 2048 is to large to handle for a single block in parallel (can be done sequentially). We calculate the quantity of blocks required below, our code casts the floated value into an in which mean the decimal point values are cut off.
+As you might have noticed our code has a mechanism in place for when our array becomes larger than 2048 (we require additional blocks). With a simple example this can be illustrated, take \texttt{stride} 2048 which is halve of \texttt{active} and \texttt{active} is 4096. Clearly a \texttt{stride} of 2048 is to large to handle for a single block in parallel (this can be done sequentially). We calculate the amount of blocks required below, our code casts the floated point value into an int which means the decimal point values are cut off.
 
 \[
 blocks = \frac{stride + threads - 1}{threads} = \frac{2048 + 1024 - 1}{1024} = 2,999023437 \approx 2
 \]
 
-If we assume the while loop was executing its first iteration we can assume $active = n$, so the original array is 4096 long, requires a maximum of 2048 threads, because there are only 1024 in each block we require 2 blocks, which matches our calculations from above.
+If we assume the while loop is executing its first iteration we can assume $active = n$. The original array is 4096 long and requires a maximum of 2048 threads, because there are only 1024 in a block we require 2 blocks. This matches our calculations from above.
 
-Since we wanted to provide an easier comparison between GPU reduction and the simple GPU and CPU algorithms these can respectively be found in listing \ref{lst:gpu} and \ref{lst:cpu}. The complete code can be found in section \ref{subsec:code}.
+Since we wanted to provide an easier comparison between GPU reduction and the simple GPU and CPU algorithms these can be found in listing \ref{lst:gpu} and \ref{lst:cpu} respectively. The complete code can be found in section \ref{subsec:code}.
 
 \begin{lstlisting}[float, language=CUDA, label=lst:gpu, caption={Code snippet, working of the reduction algorithm}]
 	__global__ void max_gpu(int *a, int *r, int n) {
@@ -155,15 +155,15 @@ Since we wanted to provide an easier comparison between GPU reduction and the si
 \end{lstlisting}
 
 \subsection{Is the result correct?}
-Our code output shows for all three coding solutions (cpu, gpu and gpu reduction) the same maximum values for every iteration we tested. Our tests included all array sizes N where $N^p$ with 0 < p < 20 (p discreet integer values).
+Our code output for all three coding solutions (cpu, gpu and gpu reduction) shows the same maximum values for every iteration we tested. Our tests included all array sizes N where $N^p$ with $0 < p < 20$ (p discreet integer value).
 
 \subsection{How does time increase as a function of input size?}
 If we take a closer look at figure \ref{fig:plot} we can clearly see that the CPU is way faster in finding the maximum value in an array when the array is relatively small. 
 
-Strangely the GPU (atomicMax) takes a long time to compute the maximum value for an array of size $2^1$ which is merely an array of length 2. The most obvious explanation could be an error in our code or something going on during our duration measurement.
+Strangely the GPU (atomicMax) takes a long time to compute the maximum value for an array of size $2^1$ which is merely an array of length 2. The most obvious explanation could be a bug in our code or something's going on during our duration measurement.
 
 
-It should be noted that we took an average of 5 measurements of each array size for each of the displayed techniques in order to provide a more accurate representation. 
+It should be noted that we took an average of 5 measurements of each array size for each of the displayed techniques in order to provide an accurate representation. 
 
 \begin{figure}[h]
 	\includegraphics[width=\textwidth]{images/output}
@@ -172,32 +172,34 @@ It should be noted that we took an average of 5 measurements of each array size 
 \end{figure}
 
 \subsection{What happens if the input is larger than 2048 (how would you ensure correct calculation and are there additional synchronization steps)?}
-When the input array is larger than 2048 would mean we would need more than 1024 threads within our single block, this is impossible so we need to split the work over multiple blocks.
+As explained before, when the input array is larger than 2048 we would need more than 1024 threads within our single block, this is impossible so we need to split the work over multiple blocks.
 
 Parsing multiple blocks to our method will not guarantee correct working of our program since we cannot synchronize the threads across multiple blocks, we can only synchronize threads within a block.
 
-In our solution we use the call our function which calculates the reduction for each stride level, where the strip level halves for each iteration, this way we always store the maximum value at position idx in the array and comparison happens between idx and idx + stride.
+This brings us to the downside of not using shared memory, since we need to synchronize the CUDA device for each stride, this happens in the CPU and uses the global memory instead of the faster shared memory on the device itself.
 
-This brings us to the downside of not using shared memory since we need to synchronize the CUDA device for each new stride, this happens in the CPU and uses the global memory instead of the faster shared memory on the device itself.
+As mentioned in the Powerpoint we'll get introduced to shared memory in lab 4, so we decided not to try this in the lab yet.
 
 \subsection{Consider calling the kernel with much less threads than there are data elements. For example, one tenth. How would you ensure all elements get processed?}
-We can utilize a grid-stride loop, where the stride is equal to the total number of threads in the grid. This allows each thread to perform multiple comparisons sequentially by using the stride as an offset. For example, Thread 1 would process the element at index 1, then index 1 + stride, then 1 + (2*stride), and so on. This however would result in a slower execution than just having enough threads but is still a viable solution to ensure all elements get processed.
+We can utilize a grid-stride loop, where the \texttt{stride} is equal to the total number of threads in the grid. This allows each thread to perform multiple comparisons sequentially by using the \texttt{stride} as an offset. For example, thread 1 would process the element at index 1, then index 1 + stride, then 1 + (2 x stride), and so on. This however would result in a slower execution than just having enough threads but is still a viable solution to ensure all elements get processed.
+
+It should be noted the \texttt{stride} we mention here does not have the same meaning as it does in previous texts.
 
 \subsection{How would you tackle a 2D array?}
-We could implement a two dimensional block in code, a well thought through process for finding the max should be considered in this scenario, we could reuse the idea of finding the max using idx and idx + stride where the stride halves every iterative procedure, and starts as half the length of the maximum dimension of a block.
+We could implement a two dimensional block, a well thought through process for finding the max should be considered in this scenario, we could reuse the idea of finding the max using idx and idx + stride where the stride halves every iterative procedure, and starts as half the value of the maximum dimension of a block.
 
-An alternative approach would be to first convert the 2D array into a 1D array and then apply the same reduction technique as we would for a 1D array.
+An alternative approach would be to first convert the two dimensional array into a one dimensional array and then apply the same reduction technique as we would for a one dimensional array.
 
 \section{Observations/results}
 % From your experiments what do you observe and link this to your expectations/understanding of  GPU programming.
-While working on this lab we learned a lot more of how CUDA works as well a experienced difficulties when trying to synchronize multiple blocks (which took us some time to figure out was not possible). We also forgot to synchronize threads within a block this gave us quite some trouble since often the code would output the correct result but often it didn't.
+While working on this lab we learned a lot more of how CUDA works as well as experienced difficulties when trying to synchronize multiple blocks (which took us some time to figure out was impossible on the device itself). We also forgot to synchronize threads within a block this gave us quite some trouble since often the code would output the correct result but often it wouldn't.
 
-Before we started programming we assumed the GPU would be faster than the CPU for this task, we clearly underestimated the speed of the CPU for sequential tasks compared to the speed of the GPU.
+We assumed the GPU would be faster than the CPU for this task, we clearly underestimated the speed of the CPU for sequential tasks compared to the speed of the GPU.
 
 \section{Conclusion}
-We encountered some issues when trying to synchronize threads across multiple blocks which we found out through asking our professor if this was even possible, this was in fact not.
+The whole purpose of this lab was to avoid race conditions, still we e encountered some issues when trying to synchronize threads across multiple blocks which we found out through asking our professor if this was even possible, this was in fact not.
 
-Since we tried to minimize the use of GPT-models we had to really understand the working of our program which learned us a lot about how CUDA handles threads and blocks as well as how to best work for parallelizing code.
+Since we tried to minimize the use of GPT-models we had to really understand the working of our program which learned us a lot about how CUDA handles threads and blocks as well as how to best work for parallelizing code. In the end we did have to rely on GPT-models after hours of searching for bugs.
 
 \section{Appendix}
 
