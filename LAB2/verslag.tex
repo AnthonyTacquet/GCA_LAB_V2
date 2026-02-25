@@ -83,8 +83,79 @@ The goal of this lab exercise was to code in CUDA and find the maximum value in 
 
 In order to clearly visualize the advantage of using a GPU and GPU reduction technique we included some visual aids within this report.
 
+
+\section{Methodology}
+% Explain how you tackle the problem and how the code works.
+We solved the reduction algorithm by working with strides, our initial stride has a value of half the length of the array $stride=\frac{len(array)}{2}$. We halve the stride by 2 each iteration and pass it to our CUDA device while $stride  > 1$. In essence what our code does is compare the first halve of the array with the second halve and save the maximum values in the first halve, next iteration we work in quarters, so the first quarter is compared to the second quarter of the array and the maximum values are saved in the first quarter. This halving process continues until our stride is less than one meaning that the first value in our array will contain the maximum value found in our original array. The working of this code can be seen in listing \ref{lst:reduction}.
+
+\begin{lstlisting}[float, language=CUDA, label=lst:reduction, caption={Code snippet, working of the reduction algorithm}]
+__global__ void max_reduce_pass(int *a, int n, int stride) {
+	int idx = threadIdx.x + blockIdx.x * blockDim.x;
+	if (idx < stride && idx + stride < n) {
+		a[idx] = max(a[idx], a[idx + stride]);
+	}
+}
+
+
+int max_gpu_reduction_global(int *d_a, int n) {
+	const int THREADS = 1024;
+	int active = n;
+	
+	while (active > 1) {
+		int stride  = active / 2;
+		int blocks  = (stride + THREADS - 1) / THREADS;
+		max_reduce_pass<<<blocks, THREADS>>>(d_a, active, stride);
+		cudaDeviceSynchronize();  // barrier between passes
+		
+		// If active was odd the last element has no partner yet;
+		// copy it into slot 0 so it isn't lost.
+		// Should be unnecessary since we always use 2^p
+		if (active % 2 != 0) {
+			// reuse a single-thread kernel call for the straggler
+			max_reduce_pass<<<1, 1>>>(d_a, active, stride);
+			cudaDeviceSynchronize();
+		}
+		active = stride;
+	}
+	
+	int result;
+	cudaMemcpy(&result, d_a, sizeof(int), cudaMemcpyDeviceToHost);
+	return result;
+}
+
+\end{lstlisting}
+
+As you might have noticed our code has a mechanism in place for when our array becomes larger than 2048 (requires additional blocks). With a simple example this can be illustrated, take stride 2048 which is halve of active and active is 4096. Clearly a stride of 2048 is to large to handle for a single block in parallel (can be done sequentially). We calculate the quantity of blocks required below, our code casts the floated value into an in which mean the decimal point values are cut off.
+
+\[
+blocks = \frac{stride + threads - 1}{threads} = \frac{2048 + 1024 - 1}{1024} = 2,999023437 \approx 2
+\]
+
+If we assume the while loop was executing its first iteration we can assume $active = n$, so the original array is 4096 long, requires a maximum of 2048 threads, because there are only 1024 in each block we require 2 blocks, which matches our calculations from above.
+
+Since we wanted to provide an easier comparison between GPU reduction and the simple GPU and CPU algorithms these can respectively be found in listing \ref{lst:gpu} and \ref{lst:cpu}. The complete code can be found in section \ref{subsec:code}.
+
+\begin{lstlisting}[float, language=CUDA, label=lst:gpu, caption={Code snippet, working of the reduction algorithm}]
+	__global__ void max_gpu(int *a, int *r, int n) {
+		int idx = threadIdx.x + blockIdx.x * blockDim.x;
+		if (idx < n) {
+			atomicMax(r, a[idx]);
+		}
+	}
+\end{lstlisting}
+
+\begin{lstlisting}[float, language=CUDA, label=lst:cpu, caption={Code snippet, working of the reduction algorithm}]
+	void max_cpu(int *a, int *r, int n) {
+		*r = INT_MIN;
+		for (int i = 0; i < n; i++) {
+			if (a[i] > *r)
+			*r = a[i];
+		}
+	}
+\end{lstlisting}
+
 \subsection{Is the result correct?}
-Our code output shows for all three coding solutions (cpu, gpu and gpu reduction) the same maximum values.
+Our code output shows for all three coding solutions (cpu, gpu and gpu reduction) the same maximum values for every iteration we tested. Our tests included all array sizes N where $N^p$ with 0 < p < 20 (p discreet integer values).
 
 \subsection{How does time increase as a function of input size?}
 If we take a closer look at figure \ref{fig:plot} we can clearly see that the CPU is way faster in finding the maximum value in an array when the array is relatively small. 
@@ -117,22 +188,21 @@ We could implement a two dimensional block in code, a well thought through proce
 
 An alternative approach would be to first convert the 2D array into a 1D array and then apply the same reduction technique as we would for a 1D array.
 
-
-\section{Methodology}
-% Explain how you tackle the problem and how the code works.
-
-Show some code snippets with explanation, not the whole code this can be added as a attachment
-
-
 \section{Observations/results}
 % From your experiments what do you observe and link this to your expectations/understanding of  GPU programming.
+While working on this lab we learned a lot more of how CUDA works as well a experienced difficulties when trying to synchronize multiple blocks (which took us some time to figure out was not possible). We also forgot to synchronize threads within a block this gave us quite some trouble since often the code would output the correct result but often it didn't.
+
+Before we started programming we assumed the GPU would be faster than the CPU for this task, we clearly underestimated the speed of the CPU for sequential tasks compared to the speed of the GPU.
 
 \section{Conclusion}
 We encountered some issues when trying to synchronize threads across multiple blocks which we found out through asking our professor if this was even possible, this was in fact not.
 
 Since we tried to minimize the use of GPT-models we had to really understand the working of our program which learned us a lot about how CUDA handles threads and blocks as well as how to best work for parallelizing code.
+
 \section{Appendix}
+
 \subsection{Code}
+\label{subsec:code}
 
 \lstinputlisting{ses2.cu}
 

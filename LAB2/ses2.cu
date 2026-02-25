@@ -127,7 +127,7 @@ int max_gpu_reduction_global(int *d_a, int n) {
 
         // If active was odd the last element has no partner yet;
         // copy it into slot 0 so it isn't lost.
-        // Should be unnessecary since we always use powers of two
+        // Should be unnecessary since we always use 2^p
         if (active % 2 != 0) {
             // reuse a single-thread kernel call for the straggler
             max_reduce_pass<<<1, 1>>>(d_a, active, stride);
