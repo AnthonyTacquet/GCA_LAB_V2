@@ -18,7 +18,7 @@
 
 __global__ void invert(uint8_t *a, uint8_t *r, int n) {
     int idx = threadIdx.x + blockIdx.x * blockDim.x;
-    int strides = n / MAX_THREADS_PER_BLOCK;
+    int strides = n / (blockDim.x * gridDim.x);
 
     for (int i = 0; i < strides; i++) {
         int array_index = idx + (i * blockDim.x);
@@ -115,7 +115,7 @@ void write_to_csv(std::ofstream &csv_file, int blocks, float ms) {
 }
 
 void measure(uint8_t *d_a, uint8_t *d_r, std::ofstream &csv_file) {
-    int MAX_BLOCKS = 120;
+    int MAX_BLOCKS = 80;
     int BLOCKS = 1;
     int THREADS = 1024;
     int COUNT = 5;
@@ -147,9 +147,10 @@ void measure(uint8_t *d_a, uint8_t *d_r, std::ofstream &csv_file) {
         }
 
         float avg_ms = total_ms / COUNT;
+        int strides = (M*N*C) / (BLOCKS * THREADS);
 
         write_to_csv(csv_file, BLOCKS, avg_ms);
-        std::cout << "Avg duration for " << BLOCKS << " blocks: " << avg_ms << " ms" << std::endl;
+        std::cout << "Avg duration for " << BLOCKS << " blocks, " << THREADS << " threads and equals " << strides << " strides: " << avg_ms << " ms" << std::endl;
     }
 
 }
