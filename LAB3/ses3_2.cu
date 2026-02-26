@@ -80,7 +80,7 @@ void save_image_array(uint8_t* image_array){
      */            
     // Try opening the file
     FILE *imageFile;
-    imageFile=fopen("./output_image_3.ppm","wb");
+    imageFile=fopen("./output_image_2.ppm","wb");
     if(imageFile==NULL){
         perror("ERROR: Cannot open output file");
         exit(EXIT_FAILURE);
@@ -98,49 +98,51 @@ void save_image_array(uint8_t* image_array){
     fclose(imageFile);
 }
 
-void write_to_csv(std::ofstream &csv_file, int blocks, float ms) {
-    csv_file << blocks << "," << ms << "\n";
+void write_to_csv(std::ofstream &csv_file, int blocks, int threads, int strides, float ms) {
+    csv_file << blocks << "," << threads << "," << strides << "," << ms << "\n";
 }
 
 void measure(uint8_t *d_a, uint8_t *d_r, std::ofstream &csv_file) {
     int MAX_BLOCKS = 80;
-    int BLOCKS = 1;
-    int THREADS = 32;
     int COUNT = 5;
+    int thread_sizes[4] = {16, 32, 48, 1024};
 
     // Run function once before timing
-    invert<<<BLOCKS, THREADS>>>(d_a, d_r, M*N*C);   
+    invert<<<1, 1024>>>(d_a, d_r, M*N*C);   
 
-    for ( ; BLOCKS <= MAX_BLOCKS; BLOCKS++) {
-        float total_ms = 0;
+    for (int j = 0; j < 4; j++) {
+        int THREADS = thread_sizes[j];
 
-        // take an average
-        for (int i = 0; i < COUNT; i++) {
-            // Start Timing
-            cudaEvent_t start_cuda, stop_cuda;
-            cudaEventCreate(&start_cuda);
-            cudaEventCreate(&stop_cuda);
-            cudaEventRecord(start_cuda);
+        for (int BLOCKS = 1; BLOCKS <= MAX_BLOCKS; BLOCKS++) {
+            float total_ms = 0;
 
-            // Run the Device code
-            invert<<<BLOCKS, THREADS>>>(d_a, d_r, M*N*C);
+            // take an average
+            for (int i = 0; i < COUNT; i++) {
+                // Start Timing
+                cudaEvent_t start_cuda, stop_cuda;
+                cudaEventCreate(&start_cuda);
+                cudaEventCreate(&stop_cuda);
+                cudaEventRecord(start_cuda);
 
-            // Stop timing
-            cudaEventRecord(stop_cuda);
-            cudaEventSynchronize(stop_cuda);
-            float ms;
-            cudaEventElapsedTime(&ms, start_cuda, stop_cuda);
+                // Run the Device code
+                invert<<<BLOCKS, THREADS>>>(d_a, d_r, M*N*C);
 
-            total_ms += ms;
+                // Stop timing
+                cudaEventRecord(stop_cuda);
+                cudaEventSynchronize(stop_cuda);
+                float ms;
+                cudaEventElapsedTime(&ms, start_cuda, stop_cuda);
+
+                total_ms += ms;
+            }
+
+            float avg_ms = total_ms / COUNT;
+            int strides = (M*N*C) / (BLOCKS * THREADS);
+
+            write_to_csv(csv_file, BLOCKS, THREADS, strides, avg_ms);
+            std::cout << "Avg duration for " << BLOCKS << " blocks, " << THREADS << " threads and equals " << strides << " strides: " << avg_ms << " ms" << std::endl;
         }
-        
-        float avg_ms = total_ms / COUNT;
-        int strides = (M*N*C) / (BLOCKS * THREADS);
-
-        write_to_csv(csv_file, BLOCKS, avg_ms);
-        std::cout << "Avg duration for " << BLOCKS << " blocks, " << THREADS << " threads and equals " << strides << " strides: " << avg_ms << " ms" << std::endl;
     }
-
 }
 
 int main (void) {
@@ -148,7 +150,7 @@ int main (void) {
 
     // Init csv
     std::ofstream csv_file("data_ses3_2.csv");
-    csv_file << "blocks,duration\n";
+    csv_file << "blocks,threads,strides,duration\n";
 
     // Read the image
     uint8_t* image_array = get_image_array();
