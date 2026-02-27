@@ -16,7 +16,8 @@
 \usepackage{geometry}
 \usepackage{lmodern}
 \usepackage{pdflscape}
-
+\usepackage{graphicx}
+\usepackage{subcaption}
 
 \usepackage{tikz}
 \usetikzlibrary{shapes, arrows.meta, positioning, calc, fit, backgrounds}
@@ -79,11 +80,87 @@
 
 \section{Context}
 % Describe the problem statement/goal of the lab.
+\subsection{Part 1}
+For part 1 of this lab exercise we had to implement a CUDA functionality that would calculate the inverse of each RGB value in each pixel according to the formula below:
 
+\[
+x = 255 - x
+\]
+
+Where x is a color value, this code is the same for each pixel meaning that each core executes the same piece of code so no divergence will occur in this scenario.
+
+\subsection{Part 2}
+For this assignment we were asked to maintain the same code for inverting the green and blue values of each pixels, but instead of inverting the red value we had to calculate the 1D-Gaussian blur, which takes into account the neighbouring red values. 
 
 
 \section{Methodology}
 % Explain how you tackle the problem and how the code works.
+For both Part 1 and 2 of this lab exercise we used the strides technique, this way one thread has to sequentially calculate the inverted color value, depending on the Grid and Block Dimension the amount of strides is calculated. Logically the more Threads one has the less strides are needed, meaning threads have to calculate a lesser amount of color values. This applies for Blocks as well. 
+
+The way we calculate strides goes as follows:
+
+\[
+	strides = \frac{array\_length}{blockDim.x * gridDim.x}
+\]
+
+Where \texttt{array\_length} is an array that contains all color values (red, green and blue).
+
+\subsection{Part 1}
+
+\begin{lstlisting}[language=CUDA, caption={Color inversion code snippet}]
+__global__ void invert(uint8_t *a, uint8_t *r, int n) {
+	int idx = threadIdx.x + blockIdx.x * blockDim.x;
+	int strides = n / (blockDim.x * gridDim.x);
+	
+	for (int i = 0; i < strides; i++) {
+		int array_index = idx + (i * blockDim.x);
+		
+		if (array_index < n) {
+			r[array_index] = 255 - a[array_index];
+		}
+	}
+}
+\end{lstlisting}
+
+\subsection{Part 2}
+\begin{lstlisting}[language=CUDA, caption={Color inversion and Gaussian blur code snippet}]
+__global__ void invert(uint8_t *a, uint8_t *r, int n) {
+	int idx = threadIdx.x + blockIdx.x * blockDim.x;
+	//int strides = n / MAX_THREADS_PER_BLOCK;
+	int strides = n / (blockDim.x * gridDim.x);
+	
+	
+	for (int i = 0; i < strides; i++) {
+		int array_index = idx + (i * blockDim.x);
+		
+		if (array_index < n) {
+			// Lazy for the edge cases for the first two and last two pixels
+			if (array_index % 3 == 0 && array_index > 6 && array_index < n - 6) {
+				r[array_index] = 0.1*a[array_index - 6] +  0.25 * a[array_index - 3] + 0.5 * a[array_index] + 0.25 * a[array_index + 3] + 0.1 * a[array_index + 6];
+			} else {
+				r[array_index] = 255 - a[array_index];
+			}
+		}
+	}
+}
+\end{lstlisting}
+
+\begin{lstlisting}[language=CUDA, caption={Color inversion and Gaussian blur code snippet using transformed pixel array}]
+__global__ void invert(uint8_t *a, uint8_t *r, int n) {
+	int idx = threadIdx.x + blockIdx.x * blockDim.x;
+	int strides = n / (blockDim.x * gridDim.x);
+	
+	for (int i = 0; i < strides; i++) {
+		int array_index = idx + (i * blockDim.x);
+		
+		if (array_index > 2 && array_index < (n / 3) - 2) {
+			r[array_index] = 0.1*a[array_index - 2] +  0.25 * a[array_index - 1] + 0.5 * a[array_index] + 0.25 * a[array_index + 1] + 0.1 * a[array_index + 2];
+		} else {
+			r[array_index] = 255 - a[array_index];
+		}
+	}
+}
+\end{lstlisting}
 
 
 \section{Observations/results}
@@ -92,11 +169,46 @@
 
 \section{Conclusion}
 
-\section{Appendix}
+\begin{figure}[htbp]
+	\centering
+	% First Image
+	\begin{subfigure}[b]{0.3\textwidth}
+		\centering
+	\includegraphics[width=\textwidth]{./images/anna.png}
+		\caption{Original Anna}
+	\end{subfigure}
+	\hfill % Adds horizontal space between images
+	% Second Image
+	\begin{subfigure}[b]{0.3\textwidth}
+		\centering
+	\includegraphics[width=\textwidth]{./images/output_image.png}
+		\caption{Inverted Anna}
+	\end{subfigure}
+	\hfill % Adds horizontal space between images
+	% Third Image
+	\begin{subfigure}[b]{0.3\textwidth}
+		\centering
+	\includegraphics[width=\textwidth]{./images/output_image_2.png}
+		\caption{Inverted Gaussian Anna}
+	\end{subfigure}
+	
+	\caption{Images of Anna used in CUDA}
+	\label{fig:three_images}
+\end{figure}
 
-\subsection{Code}
+
+
+\section{Appendix}
+Note: the code provided below also contains our timing code as well as the code used to make our csv data needed for our visualization.
+
+\subsection{Code Part 1}
 \label{subsec:code}
 
-% \lstinputlisting{ses2.cu}
+\lstinputlisting{ses3.cu}
+
+\subsection{Code Part 2}
+
+\lstinputlisting{ses3_2.cu}
+\lstinputlisting{ses3_3.cu}
 
 \end{document}
