@@ -1,7 +1,7 @@
 \documentclass[a4paper,12pt]{article}
 
 % --- Packages ---
-\usepackage{babel}
+\usepackage[british]{babel}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{graphicx}
@@ -168,15 +168,53 @@ __global__ void invert(uint8_t *a, uint8_t *r, int n) {
 
 \section{Observations/results}
 % From your experiments what do you observe and link this to your expectations/understanding of  GPU programming.
-
---- SOME GRAPHS HERE ---
-
-
 Our inversion Gaussian functions does not calculate the red value for the first and last two pixels in the 1D array, since that would be an out of bounds reference. We decided to ignore these edge cases by using a single if function, an alternative approach could have included the Gaussian formula to either use zero or it's own value for these out of bound references. We decided not to include these scenarios since the extra if statements and check required to check and compute the extra 4 red value of the 1228800 red values would be crazy.
 
 Another aspect we did not yet touch was the fact that the Gaussian Blur at the edges of the image uses the red values from the opposite side of the image in it's calculation, we didn't take this into account neither since this was out of the scope of this lab.
 
 We encountered some issues when calculating the strides, at first we used $strides = n / 1024$ this was supposed to be a temporary solution since we decided to test our code first with a single block and 1024 threads, which is correct in that scenario. We forgot to change this equation afterwards and got some weird timing related issues, but was luckily fairly easy to resolve.
+
+\subsection{Part 1}
+--- SOME GRAPHS HERE ---
+
+In graph \ref{fig:graph-thread-inversion} you can see we decided to test thread size 16, 32, 48 and 1024. The reason behind this is simply because we can look at both a scenario when the amount of threads processing per block is exactly dividable by 32 (warp size) this would be sizes 32 and 1024 as well as look at the scenario where the division is not exact. In this last scenario we would create warps with idle threads.
+
+It's difficult to find any conclusion about this graph other than the fact that there is a strange jump in duration when the block size reaches 40 blocks, this is a reoccurring theme in our results.
+
+What is also obviously visible is the fact that the duration time quickly decreases when we increase the amount blocks used, as you might have noticed out y-axis is log-scaled.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{./images/graph-thread-inversion.png}
+	\caption{Graph of the inversion code measurements with increasing block sizes}
+	\label{fig:graph-thread-inversion}
+\end{figure}
+
+
+\subsection{Part 2}
+--- SOME GRAPHS HERE ---
+
+Notably we made an additional test where we created a .ppm image that has a 0,0,255 (pure blue) colour on the left and a 0,0,255 (pure red) colour on the right. The result of this experiment can be seen in figure \ref{fig:red_blue}.
+
+
+\begin{figure}[htbp]
+	\centering
+	\begin{subfigure}[b]{0.45\textwidth}
+		\centering
+		\includegraphics[width=\textwidth]{./images/red_blue.png}
+		\caption{Red blue image}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.45\textwidth}
+		\centering
+		\includegraphics[width=\textwidth]{./images/output_red_blue.png}
+		\caption{Red blue image after Gaussian blur}
+	\end{subfigure}
+	\hfill
+	\caption{Red blue split image}
+	\label{fig:red_blue}
+\end{figure}
+
 
 \section{Conclusion}
 As you can see from figure \ref{fig:three_images}, the results look to be correct, the inverted Gaussian Anna is identical for both our ordered and unordered 1D array, since the code remained largely the same.
@@ -184,27 +222,23 @@ As you can see from figure \ref{fig:three_images}, the results look to be correc
 
 \begin{figure}[htbp]
 	\centering
-	% First Image
 	\begin{subfigure}[b]{0.3\textwidth}
 		\centering
 	\includegraphics[width=\textwidth]{./images/anna.png}
 		\caption{Original Anna}
 	\end{subfigure}
-	\hfill % Adds horizontal space between images
-	% Second Image
+	\hfill
 	\begin{subfigure}[b]{0.3\textwidth}
 		\centering
 	\includegraphics[width=\textwidth]{./images/output_image.png}
 		\caption{Inverted Anna}
 	\end{subfigure}
-	\hfill % Adds horizontal space between images
-	% Third Image
+	\hfill
 	\begin{subfigure}[b]{0.3\textwidth}
 		\centering
 	\includegraphics[width=\textwidth]{./images/output_image_2.png}
 		\caption{Inverted Gaussian Anna}
 	\end{subfigure}
-	
 	\caption{Images of Anna used in CUDA}
 	\label{fig:three_images}
 \end{figure}
