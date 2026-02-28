@@ -1,7 +1,7 @@
 \documentclass[a4paper,12pt]{article}
 
 % --- Packages ---
-\usepackage[dutch]{babel}
+\usepackage{babel}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{graphicx}
@@ -94,6 +94,7 @@ For this assignment we were asked to maintain the same code for inverting the gr
 
 
 \section{Methodology}
+\label{sec:methodology}
 % Explain how you tackle the problem and how the code works.
 For both Part 1 and 2 of this lab exercise we used the strides technique, this way one thread has to sequentially calculate the inverted color value, depending on the Grid and Block Dimension the amount of strides is calculated. Logically the more Threads one has the less strides are needed, meaning threads have to calculate a lesser amount of color values. This applies for Blocks as well. 
 
@@ -103,11 +104,13 @@ The way we calculate strides goes as follows:
 	strides = \frac{array\_length}{blockDim.x * gridDim.x}
 \]
 
-Where \texttt{array\_length} is an array that contains all color values (red, green and blue).
+Where \texttt{array\_length} is the length of array \texttt{a} and \texttt{r}. Array \texttt{a} contains all color values (red, green and blue) and array \texttt{r} is used to stored the result of the inversion calculation.
 
 \subsection{Part 1}
 
-\begin{lstlisting}[language=CUDA, caption={Color inversion code snippet}]
+The code in listing \ref{lst:inversion} is straight forward, we already explained in section \ref{sec:methodology} how strides gets calculated, what we also use is the variable array\_index which can be seen as the corrected core index (that includes the strides offset).
+
+\begin{lstlisting}[language=CUDA, caption={Color inversion code snippet}, label={lst:inversion}]
 __global__ void invert(uint8_t *a, uint8_t *r, int n) {
 	int idx = threadIdx.x + blockIdx.x * blockDim.x;
 	int strides = n / (blockDim.x * gridDim.x);
@@ -166,8 +169,18 @@ __global__ void invert(uint8_t *a, uint8_t *r, int n) {
 \section{Observations/results}
 % From your experiments what do you observe and link this to your expectations/understanding of  GPU programming.
 
+--- SOME GRAPHS HERE ---
+
+
+Our inversion Gaussian functions does not calculate the red value for the first and last two pixels in the 1D array, since that would be an out of bounds reference. We decided to ignore these edge cases by using a single if function, an alternative approach could have included the Gaussian formula to either use zero or it's own value for these out of bound references. We decided not to include these scenarios since the extra if statements and check required to check and compute the extra 4 red value of the 1228800 red values would be crazy.
+
+Another aspect we did not yet touch was the fact that the Gaussian Blur at the edges of the image uses the red values from the opposite side of the image in it's calculation, we didn't take this into account neither since this was out of the scope of this lab.
+
+We encountered some issues when calculating the strides, at first we used $strides = n / 1024$ this was supposed to be a temporary solution since we decided to test our code first with a single block and 1024 threads, which is correct in that scenario. We forgot to change this equation afterwards and got some weird timing related issues, but was luckily fairly easy to resolve.
 
 \section{Conclusion}
+As you can see from figure \ref{fig:three_images}, the results look to be correct, the inverted Gaussian Anna is identical for both our ordered and unordered 1D array, since the code remained largely the same.
+
 
 \begin{figure}[htbp]
 	\centering
