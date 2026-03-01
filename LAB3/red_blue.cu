@@ -25,8 +25,6 @@ __global__ void invert(uint8_t *a, uint8_t *r, int n) {
 
         if (array_index > 2 && array_index < (n / 3) - 2) {
             r[array_index] = 0.1*a[array_index - 2] +  0.25 * a[array_index - 1] + 0.5 * a[array_index] + 0.25 * a[array_index + 1] + 0.1 * a[array_index + 2];
-        } else {
-            r[array_index] = 255 - a[array_index];
         }
     }
 }
