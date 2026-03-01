@@ -177,7 +177,7 @@ We encountered some issues when calculating the strides, at first we used $strid
 \subsection{Part 1}
 --- SOME GRAPHS HERE ---
 
-In graph \ref{fig:graph-thread-inversion} you can see we decided to test thread size 16, 32, 48 and 1024. The reason behind this is simply because we can look at both a scenario when the amount of threads processing per block is exactly dividable by 32 (warp size) this would be sizes 32 and 1024 as well as look at the scenario where the division is not exact. In this last scenario we would create warps with idle threads.
+In figure \ref{fig:graph-thread-inversion} you can see we decided to test thread size 16, 32, 48 and 1024. The reason behind this is simply because we can look at both a scenario when the amount of threads processing per block is exactly dividable by 32 (warp size) this would be sizes 32 and 1024 as well as look at the scenario where the division is not exact. In this last scenario we would create warps with idle threads.
 
 It's difficult to find any conclusion about this graph other than the fact that there is a strange jump in duration when the block size reaches 40 blocks, this is a reoccurring theme in our results.
 
