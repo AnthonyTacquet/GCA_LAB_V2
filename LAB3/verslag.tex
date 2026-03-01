@@ -104,7 +104,7 @@ The way we calculate strides goes as follows:
 	strides = \frac{array\_length}{blockDim.x * gridDim.x}
 \]
 
-Where \texttt{array\_length} is the length of array \texttt{a} and \texttt{r}. Array \texttt{a} contains all color values (red, green and blue) and array \texttt{r} is used to stored the result of the inversion calculation.
+Where \texttt{array\_length} is the length of array \texttt{a} and \texttt{r}. Array \texttt{a} contains all colour values (red, green and blue) and array \texttt{r} is used to stored the result of the inversion calculation.
 
 \subsection{Part 1}
 
@@ -194,8 +194,20 @@ What is also obviously visible is the fact that the duration time quickly decrea
 \subsection{Part 2}
 --- SOME GRAPHS HERE ---
 
-Notably we made an additional test where we created a .ppm image that has a 0,0,255 (pure blue) colour on the left and a 0,0,255 (pure red) colour on the right. The result of this experiment can be seen in figure \ref{fig:red_blue}.
+In figure \ref{fig:graph-blur-gauss} its clear that there is a processing speed up when the one dimensional colour array gets ordered beforehand, this way the cores in the gpu can all first focus on the more difficult red value calculation and afterwards can perform the easier inversion calculation. This is called divergence, this problem is solved when using the ordered array since cores do not stay idle for long when all perform the same calculation.
 
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{./images/graph-blur-gauss.png}
+	\caption{Graph of duration comparison between ordered array and unordered array}
+	\label{fig:graph-blur-gauss}
+\end{figure}
+
+Notably we made an additional test where we created a .ppm image that has a 0,0,255 (pure blue) colour on the left and a 0,0,255 (pure red) colour on the right. The result of this experiment can be seen in figure \ref{fig:red_blue}. Because we used one long 1D array where the rightmost pixel of row N gets placed right before the leftmost pixel of row N + 1. This results in the Gaussian blur to generate inaccurate red values at placed where no red is even close by. This can be seen in figure \ref{fig:red_blue_issue} (might not be clear in this document), on the left side of the image there is a vertical red coloured line across the whole length of the image.
+
+Somehow the centreline of the output image seems to have gotten a higher red value even though the calculation for these pixels largely depends on the value of its right sided neighbours.
+
+A clearer image of the left sided part of figure \ref{fig:red_blue_issue} can be found in Appendix for figure \ref{fig:cropped-gaus}.
 
 \begin{figure}[htbp]
 	\centering
@@ -209,35 +221,37 @@ Notably we made an additional test where we created a .ppm image that has a 0,0,
 		\centering
 		\includegraphics[width=\textwidth]{./images/output_red_blue.png}
 		\caption{Red blue image after Gaussian blur}
+		\label{fig:red_blue_issue}
 	\end{subfigure}
-	\hfill
 	\caption{Red blue split image}
 	\label{fig:red_blue}
 \end{figure}
 
-
 \section{Conclusion}
-As you can see from figure \ref{fig:three_images}, the results look to be correct, the inverted Gaussian Anna is identical for both our ordered and unordered 1D array, since the code remained largely the same.
+As you can see from figure \ref{fig:three_images}, the results look to be correct, the inverted Gaussian Anna is identical for both our ordered and unordered one dimensional array, since the code remained largely the same.
+
+The issues with the one dimensional array that we discussed earlier do not have any significant effect on the output, these effects are almost unnoticeable in normal images which can be determined from figure \ref{fig:gauss-anna}.
 
 
 \begin{figure}[htbp]
 	\centering
 	\begin{subfigure}[b]{0.3\textwidth}
 		\centering
-	\includegraphics[width=\textwidth]{./images/anna.png}
+		\includegraphics[width=\textwidth]{./images/anna.png}
 		\caption{Original Anna}
 	\end{subfigure}
 	\hfill
 	\begin{subfigure}[b]{0.3\textwidth}
 		\centering
-	\includegraphics[width=\textwidth]{./images/output_image.png}
+		\includegraphics[width=\textwidth]{./images/output_image.png}
 		\caption{Inverted Anna}
 	\end{subfigure}
 	\hfill
 	\begin{subfigure}[b]{0.3\textwidth}
 		\centering
-	\includegraphics[width=\textwidth]{./images/output_image_2.png}
+		\includegraphics[width=\textwidth]{./images/output_image_2.png}
 		\caption{Inverted Gaussian Anna}
+		\label{fig:gauss-anna}
 	\end{subfigure}
 	\caption{Images of Anna used in CUDA}
 	\label{fig:three_images}
@@ -248,6 +262,16 @@ As you can see from figure \ref{fig:three_images}, the results look to be correc
 \section{Appendix}
 Note: the code provided below also contains our timing code as well as the code used to make our csv data needed for our visualization.
 
+\subsection{Images}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=\textwidth]{./images/output_red_blue_crop_2.jpg}
+	\caption{Cropped image of the red coloured edge of the red blue image}
+	\label{fig:cropped-gaus}
+\end{figure}
+
+
 \subsection{Code Part 1}
 \label{subsec:code}
 
@@ -255,7 +279,7 @@ Note: the code provided below also contains our timing code as well as the code 
 
 \subsection{Code Part 2}
 
-\lstinputlisting{ses3_2.cu}
-\lstinputlisting{ses3_3.cu}
+\lstinputlisting[caption={CUDA code for the unordered 1D array}]{ses3_2.cu}
+\lstinputlisting[caption={CUDA code for the ordered 1D array}]{ses3_3.cu}
 
 \end{document}
