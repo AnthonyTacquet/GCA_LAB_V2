@@ -18,7 +18,7 @@
 \usepackage{pdflscape}
 \usepackage{graphicx}
 \usepackage{subcaption}
-
+\usepackage{float}
 \usepackage{tikz}
 \usetikzlibrary{shapes, arrows.meta, positioning, calc, fit, backgrounds}
 \usepackage{circuitikz}
@@ -175,13 +175,52 @@ Another aspect we did not yet touch was the fact that the Gaussian Blur at the e
 We encountered some issues when calculating the strides, at first we used $strides = n / 1024$ this was supposed to be a temporary solution since we decided to test our code first with a single block and 1024 threads, which is correct in that scenario. We forgot to change this equation afterwards and got some weird timing related issues, but was luckily fairly easy to resolve.
 
 \subsection{Part 1}
---- SOME GRAPHS HERE ---
+It's difficult to visualise the fact that deciding whether to increase the block size or the thread size if you require a certain amount of threads for your specific application. We tried to plot this in the best way possible and what you can see in figure \ref{fig:graph-thread-inversion} is a plot which has a y-axis the duration of the total inversion calculation and on the x-axis the total threads we gave our GPU to perform this calculation. The interesting part about these plots is how we calculate the amount of threads the GPU can use.
 
-In figure \ref{fig:graph-thread-inversion} you can see we decided to test thread size 16, 32, 48 and 1024. The reason behind this is simply because we can look at both a scenario when the amount of threads processing per block is exactly dividable by 32 (warp size) this would be sizes 32 and 1024 as well as look at the scenario where the division is not exact. In this last scenario we would create warps with idle threads.
+\textbf{16 threads with increasing blocks (half-warp):} 
 
-It's difficult to find any conclusion about this graph other than the fact that there is a strange jump in duration when the block size reaches 40 blocks, this is a reoccurring theme in our results.
+What we do here is take a fixed amount of threads (we choose 16) per block, if you remember that a warp consists of 32 threads this means that half of these threads within this warp will remain 'idle'. We also take a variable amount of blocks, initially this value will be 2 but this value will double for each iteration performed. In total we will 'allocate' $16 * 2$ useful threads which equals 32 threads. This iterative process can be seen in table \ref{tab:half-warp}.
 
-What is also obviously visible is the fact that the duration time quickly decreases when we increase the amount blocks used, as you might have noticed out y-axis is log-scaled.
+\begin{table}[H]
+	\centering
+	\begin{tabular}{ c|c|c } 
+		\textbf{Blocks} & \textbf{Threads} & \textbf{Total Threads} \\ 
+		\hline
+		2 & 16 & 32 \\ 
+		4 & 16 & 64 \\ 
+		8 & 16 & 128 \\ 
+		16 & 16 & 256 \\ 
+		32 & 16 & 512 \\ 
+		64 & 16 & 1024 \\ 
+		128 & 16 & 2048 \\ 
+	\end{tabular}
+	\caption{Half-warp thread configuration}
+	\label{tab:half-warp}
+\end{table}
+
+\textbf{32 threads with increasing multiple of 32 and eventually increasing block size:}
+
+In this plot we use 32 threads per block but we double the amount of threads until we reached 1024 then we maintain the 1024 threads and start increasing the block count, this can be seen in table \ref{tab:full-warp}.
+
+\begin{table}[H]
+	\centering
+	\begin{tabular}{ c|c|c } 
+		\textbf{Blocks} & \textbf{Threads} & \textbf{Total Threads} \\ 
+		\hline
+		1 & 32 & 32 \\ 
+		1 & 64 & 64 \\ 
+		1 & 128 & 128 \\ 
+		1 & 256 & 256 \\ 
+		1 & 512 & 512 \\ 
+		1 & 1024 & 1024 \\ 
+		2 & 1024 & 2048 \\ 
+	\end{tabular}
+	\caption{Full-warp thread configuration}
+	\label{tab:full-warp}
+\end{table}
+
+We can clearly see that for each value of x both plots have the exact same amount of threads but a different duration. We can determine from figure \ref{fig:graph-thread-inversion} that using more blocks instead of threads does increase performance, the blue area shown in the graph illustrates the moment our full-warp graph start using multiple blocks as well, shortly after that we can actually see that the full-warp plot overtakes the half-warp plot in performance. At a certain minimum we can see that the probably the scheduling overhead creates a drag in performance and the duration actually increases.
+
 
 \begin{figure}[htbp]
 	\centering
@@ -192,9 +231,9 @@ What is also obviously visible is the fact that the duration time quickly decrea
 
 
 \subsection{Part 2}
---- SOME GRAPHS HERE ---
+In figure \ref{fig:graph-blur-gauss} its clear that there is a processing speed up when the one dimensional colour array gets ordered beforehand, this way the cores in the GPU can all first focus on the more difficult red value calculation and afterwards can perform the easier inversion calculation. This is called divergence, this problem is solved when using the ordered array since cores do not stay idle for long when all perform the same calculation.
 
-In figure \ref{fig:graph-blur-gauss} its clear that there is a processing speed up when the one dimensional colour array gets ordered beforehand, this way the cores in the gpu can all first focus on the more difficult red value calculation and afterwards can perform the easier inversion calculation. This is called divergence, this problem is solved when using the ordered array since cores do not stay idle for long when all perform the same calculation.
+We cal also see that certain performance loss happens when we reach a block size that is a multiple of 40, this happens at 40 and 80 blocks and perhaps even further. This has probably something to do with the actual hardware limits of our GPU.
 
 \begin{figure}[htbp]
 	\centering
@@ -229,6 +268,8 @@ A clearer image of the left sided part of figure \ref{fig:red_blue_issue} can be
 
 \section{Conclusion}
 As you can see from figure \ref{fig:three_images}, the results look to be correct, the inverted Gaussian Anna is identical for both our ordered and unordered one dimensional array, since the code remained largely the same.
+
+When doing our measurements for the half- and full-warp configuration we expected the half-warp performance to be worse than the full-warp performance, this seemed not to be the case, it seems that using more blocks in this scenario gives a greater performance boost.
 
 The issues with the one dimensional array that we discussed earlier do not have any significant effect on the output, these effects are almost unnoticeable in normal images which can be determined from figure \ref{fig:gauss-anna}.
 
