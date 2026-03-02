@@ -115,7 +115,7 @@ void write_to_csv(std::ofstream &csv_file, int blocks, int threads, int strides,
 }
 
 void measure(uint8_t *d_a, uint8_t *d_r, std::ofstream &csv_file) {
-    int MAX_BLOCKS = 80;
+    int MAX_BLOCKS = 120;
     int COUNT = 5;
     int thread_sizes[4] = {16, 32, 48, 1024};
 

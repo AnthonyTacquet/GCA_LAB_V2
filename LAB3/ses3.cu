@@ -100,6 +100,8 @@ void measure(uint8_t *d_a, uint8_t *d_r, std::ofstream &csv_file) {
     int MAX_BLOCKS = 80;
     int COUNT = 5;
     int thread_sizes[4] = {16, 32, 48, 1024};
+    csv_file << "blocks,threads,strides,duration\n";
+
 
     // Run function once before timing
     invert<<<1, 1024>>>(d_a, d_r, M*N*C);   
@@ -139,12 +141,86 @@ void measure(uint8_t *d_a, uint8_t *d_r, std::ofstream &csv_file) {
     }
 }
 
+
+void measure_warp(uint8_t *d_a, uint8_t *d_r, std::ofstream &csv_file) {
+    int MAX_BLOCKS = 80;
+    int COUNT = 5;
+
+    // Run function once before timing
+    invert<<<1, 1024>>>(d_a, d_r, M*N*C);   
+
+    csv_file << "blocks,threads,duration\n";
+
+    int threads_1 = 32; // One warp
+    int threads_2 = 16; // Half a warp
+    int blocks_1 = 1;
+    int blocks_2 = 2;
+
+    for (int j = 0; j < 5; j++) {
+        float total_ms_1 = 0;
+        float total_ms_2 = 0;
+
+        std::cout << "Total amount of used threads (1):" << (threads_1 * blocks_1) << " (2): " << (threads_2 * blocks_2) << std:endl; 
+
+        // take an average
+        for (int i = 0; i < COUNT; i++) {
+            // Start Timing
+            cudaEvent_t start_cuda, stop_cuda;
+            cudaEventCreate(&start_cuda);
+            cudaEventCreate(&stop_cuda);
+            cudaEventRecord(start_cuda);
+
+            // Run the Device code
+            invert<<<blocks_1, threads_1>>>(d_a, d_r, M*N*C);
+
+            // Stop timing
+            cudaEventRecord(stop_cuda);
+            cudaEventSynchronize(stop_cuda);
+            float ms;
+            cudaEventElapsedTime(&ms, start_cuda, stop_cuda);
+
+            total_ms_1 += ms;
+        }
+
+        // take an average
+        for (int i = 0; i < COUNT; i++) {
+            // Start Timing
+            cudaEvent_t start_cuda, stop_cuda;
+            cudaEventCreate(&start_cuda);
+            cudaEventCreate(&stop_cuda);
+            cudaEventRecord(start_cuda);
+
+            // Run the Device code
+            invert<<<blocks_2, threads_2>>>(d_a, d_r, M*N*C);
+
+            // Stop timing
+            cudaEventRecord(stop_cuda);
+            cudaEventSynchronize(stop_cuda);
+            float ms;
+            cudaEventElapsedTime(&ms, start_cuda, stop_cuda);
+
+            total_ms_2 += ms;
+        }
+
+        threads_1 = threads_1 * 2;
+        blocks_2 = blocks_2 * 2;
+
+        float avg_ms_1 = total_ms_1 / COUNT;
+        float avg_ms_2 = total_ms_2 / COUNT;
+
+        write_to_csv(csv_file, blocks_1, threads_1, avg_ms_1);
+        write_to_csv(csv_file, blocks_2, threads_2, avg_ms_2);
+        std::cout << "(1) Avg duration for " << blocks_1 << " blocks, " << threads_1 << " threads and equals " << avg_ms_1 << " ms" << std::endl;
+        std::cout << "(2) Avg duration for " << blocks_2 << " blocks, " << threads_2 << " threads and equals " << avg_ms_2 << " ms" << std::endl;
+
+    }
+}
+
 int main (void) {
     uint8_t *d_a, *d_r;
 
     // Init csv
     std::ofstream csv_file("data_ses3_1.csv");
-    csv_file << "blocks,threads,strides,duration\n";
 
     // Read the image
     uint8_t* image_array = get_image_array();
@@ -159,7 +235,7 @@ int main (void) {
     // Change order of RGB values into new array, copy to Device memory
     cudaMemcpy(d_a, image_array, M*N*C * sizeof(uint8_t), cudaMemcpyHostToDevice);
 
-    measure(d_a, d_r, csv_file);
+    measure_warp(d_a, d_r, csv_file);
 
     cudaMemcpy(new_image_array, d_r, M*N*C * sizeof(uint8_t), cudaMemcpyDeviceToHost);
 
