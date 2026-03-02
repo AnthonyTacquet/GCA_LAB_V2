@@ -156,11 +156,11 @@ void measure_warp(uint8_t *d_a, uint8_t *d_r, std::ofstream &csv_file) {
     int blocks_1 = 1;
     int blocks_2 = 2;
 
-    for (int j = 0; j < 5; j++) {
+    for (int j = 0; j < 15; j++) {
         float total_ms_1 = 0;
         float total_ms_2 = 0;
 
-        std::cout << "Total amount of used threads (1):" << (threads_1 * blocks_1) << " (2): " << (threads_2 * blocks_2) << std:endl; 
+        std::cout << "Total amount of used threads (1):" << (threads_1 * blocks_1) << " (2): " << (threads_2 * blocks_2) << std::endl;
 
         // take an average
         for (int i = 0; i < COUNT; i++) {
@@ -202,17 +202,20 @@ void measure_warp(uint8_t *d_a, uint8_t *d_r, std::ofstream &csv_file) {
             total_ms_2 += ms;
         }
 
-        threads_1 = threads_1 * 2;
-        blocks_2 = blocks_2 * 2;
-
         float avg_ms_1 = total_ms_1 / COUNT;
         float avg_ms_2 = total_ms_2 / COUNT;
 
-        write_to_csv(csv_file, blocks_1, threads_1, avg_ms_1);
-        write_to_csv(csv_file, blocks_2, threads_2, avg_ms_2);
+        write_to_csv(csv_file, blocks_1, threads_1, (M*N*C) / (blocks_1 * threads_1), avg_ms_1);
+        write_to_csv(csv_file, blocks_2, threads_2, (M*N*C) / (blocks_2 * threads_2), avg_ms_2);
         std::cout << "(1) Avg duration for " << blocks_1 << " blocks, " << threads_1 << " threads and equals " << avg_ms_1 << " ms" << std::endl;
         std::cout << "(2) Avg duration for " << blocks_2 << " blocks, " << threads_2 << " threads and equals " << avg_ms_2 << " ms" << std::endl;
 
+        if (threads_1 >= 1024){
+            blocks_1 = blocks_1 * 2;
+        } else {
+            threads_1 = threads_1 * 2;
+        }
+        blocks_2 = blocks_2 * 2;
     }
 }
 
