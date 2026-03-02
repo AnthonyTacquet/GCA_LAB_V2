@@ -1,4 +1,4 @@
-blocks,threads,duration
+blocks,threads,strides,duration
 1,32,115200,34.1129
 2,16,115200,11.5649
 1,64,57600,17.5391
