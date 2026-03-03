@@ -81,34 +81,32 @@
 \section{Context}
 % Describe the problem statement/goal of the lab.
 \subsection{Part 1}
-For part 1 of this lab exercise we had to implement a CUDA functionality that would calculate the inverse of each RGB value in each pixel according to the formula below:
+For part 1 of this lab exercise we had to implement a CUDA functionality that would calculate the inverse value of each RGB colour within each pixel according to the formula below.
 
 \[
-x = 255 - x
+r[idx] = 255 - a[idx]
 \]
 
-Where x is a color value, this code is the same for each pixel meaning that each core executes the same piece of code so no divergence will occur in this scenario.
+Where current \texttt{idx} is the index of a colour value, no divergence will occur in this scenario since each colour value is calculated in the same manner.
 
 \subsection{Part 2}
-For this assignment we were asked to maintain the same code for inverting the green and blue values of each pixels, but instead of inverting the red value we had to calculate the 1D-Gaussian blur, which takes into account the neighbouring red values. 
+For this assignment we were asked to maintain the same code for inverting the green and blue values of each pixels, but instead of inverting the red value we had to calculate the 1D-Gaussian blur, which takes into account its neighbouring red values. 
 
 
 \section{Methodology}
 \label{sec:methodology}
 % Explain how you tackle the problem and how the code works.
-For both Part 1 and 2 of this lab exercise we used the strides technique, this way one thread has to sequentially calculate the inverted color value, depending on the Grid and Block Dimension the amount of strides is calculated. Logically the more Threads one has the less strides are needed, meaning threads have to calculate a lesser amount of color values. This applies for Blocks as well. 
-
-The way we calculate strides goes as follows:
+For both Part 1 and 2 of this lab exercise we used the strides technique, this way one thread has to sequentially calculate the inverted colour value, depending on the Grid and Block Dimension the amount of strides is calculated. Logically the more Threads one has the less strides are needed, meaning threads have to calculate a lesser amount of colour values. This applies for Blocks as well. The way we calculate strides can be seen below.
 
 \[
 	strides = \frac{array\_length}{blockDim.x * gridDim.x}
 \]
 
-Where \texttt{array\_length} is the length of array \texttt{a} and \texttt{r}. Array \texttt{a} contains all colour values (red, green and blue) and array \texttt{r} is used to stored the result of the inversion calculation.
+Where \texttt{array\_length} is the length of array \texttt{a} and \texttt{r}. Array \texttt{a} contains all colour values (red, green and blue) and array \texttt{r} is used to store the result of the inversion calculation and Gaussian calculation used in Part 2.
 
 \subsection{Part 1}
 
-The code in listing \ref{lst:inversion} is straight forward, we already explained in section \ref{sec:methodology} how strides gets calculated, what we also use is the variable array\_index which can be seen as the corrected core index (that includes the strides offset).
+The code in listing \ref{lst:inversion} is straight forward, we already explained in section \ref{sec:methodology} how strides gets calculated, what we also use is the variable \texttt{array\_index} which can be seen as the corrected version of the core index (that includes the strides offset).
 
 \begin{lstlisting}[language=CUDA, caption={Color inversion code snippet}, label={lst:inversion}]
 __global__ void invert(uint8_t *a, uint8_t *r, int n) {
@@ -126,7 +124,11 @@ __global__ void invert(uint8_t *a, uint8_t *r, int n) {
 \end{lstlisting}
 
 \subsection{Part 2}
-\begin{lstlisting}[language=CUDA, caption={Color inversion and Gaussian blur code snippet}]
+In listing \ref{lst:gauss} and \ref{lst:gauss-ordered} we use largely the same code but instead of just inverting we create an if statement that checks if the \texttt{array\_index} points to a red value or not. The difference between listing \ref{lst:gauss} and \ref{lst:gauss-ordered} is that we either check if the index is exactly dividable by three (first, third, sixth, ... values are red) or whether we are operating in the first third of the array (if the array is ordered RRR...GGG...BBB...).
+
+You might have noticed we use an offset of either 6 or 2 if the array is ordered in order to exclude the first two pixels ($2 * 3 = 6$) or first two red values respectively. This is because we wanted to keep our code simple and thus excluded these edge cases.
+
+\begin{lstlisting}[language=CUDA, caption={Color inversion and Gaussian blur code snippet}, label={lst:gauss}]
 __global__ void invert(uint8_t *a, uint8_t *r, int n) {
 	int idx = threadIdx.x + blockIdx.x * blockDim.x;
 	//int strides = n / MAX_THREADS_PER_BLOCK;
@@ -148,7 +150,7 @@ __global__ void invert(uint8_t *a, uint8_t *r, int n) {
 }
 \end{lstlisting}
 
-\begin{lstlisting}[language=CUDA, caption={Color inversion and Gaussian blur code snippet using transformed pixel array}]
+\begin{lstlisting}[language=CUDA, caption={Color inversion and Gaussian blur code snippet using transformed pixel array}, label={lst:gauss-ordered}]
 __global__ void invert(uint8_t *a, uint8_t *r, int n) {
 	int idx = threadIdx.x + blockIdx.x * blockDim.x;
 	int strides = n / (blockDim.x * gridDim.x);
@@ -168,18 +170,16 @@ __global__ void invert(uint8_t *a, uint8_t *r, int n) {
 
 \section{Observations/results}
 % From your experiments what do you observe and link this to your expectations/understanding of  GPU programming.
-Our inversion Gaussian functions does not calculate the red value for the first and last two pixels in the 1D array, since that would be an out of bounds reference. We decided to ignore these edge cases by using a single if function, an alternative approach could have included the Gaussian formula to either use zero or it's own value for these out of bound references. We decided not to include these scenarios since the extra if statements and check required to check and compute the extra 4 red value of the 1228800 red values would be crazy.
+Our inversion Gaussian functions does not calculate the red value for the first and last two pixels in the 1D array, since that would create an out of bounds reference (if no checks are implemented). We decided to ignore these edge cases, an alternative approach could have included the Gaussian formula to either use zero or its own value for four pixels at the beginning and end of the array. We decided not to include these scenarios since the extra if statements and check required to validate and compute these extra 4 red value out of the 409600 red values would be overkill.
 
-Another aspect we did not yet touch was the fact that the Gaussian Blur at the edges of the image uses the red values from the opposite side of the image in it's calculation, we didn't take this into account neither since this was out of the scope of this lab.
-
-We encountered some issues when calculating the strides, at first we used $strides = n / 1024$ this was supposed to be a temporary solution since we decided to test our code first with a single block and 1024 threads, which is correct in that scenario. We forgot to change this equation afterwards and got some weird timing related issues, but was luckily fairly easy to resolve.
+Another aspect we did not yet touch was the fact that the Gaussian Blur at the edges of the image uses the red values from the opposite side of the image in its calculation since the data is stored in a 1D array. We didn't take this into account neither since this was out of the scope of this lab.
 
 \subsection{Part 1}
-It's difficult to visualise the fact that deciding whether to increase the block size or the thread size if you require a certain amount of threads for your specific application. We tried to plot this in the best way possible and what you can see in figure \ref{fig:graph-thread-inversion} is a plot which has a y-axis the duration of the total inversion calculation and on the x-axis the total threads we gave our GPU to perform this calculation. The interesting part about these plots is how we calculate the amount of threads the GPU can use.
+It's difficult to visualise whether to increase the block size or the thread size if you require a certain amount of threads for your specific application. We tried to plot this in the best way possible and what you can see in figure \ref{fig:graph-thread-inversion} is a plot which has as y-axis the duration of the total inversion calculation and on the x-axis the total threads we gave our GPU to perform this calculation. The interesting part about these plots is how we calculate the amount of threads the GPU can use.
 
 \textbf{16 threads with increasing blocks (half-warp):} 
 
-What we do here is take a fixed amount of threads (we choose 16) per block, if you remember that a warp consists of 32 threads this means that half of these threads within this warp will remain 'idle'. We also take a variable amount of blocks, initially this value will be 2 but this value will double for each iteration performed. In total we will 'allocate' $16 * 2$ useful threads which equals 32 threads. This iterative process can be seen in table \ref{tab:half-warp}.
+What we do here is take a fixed amount of threads (we chose 16) per block, if you remember that a warp consists of 32 threads this means that half of these threads within this warp will remain 'idle'. We also take a variable amount of blocks, initially this value will be 2, but this value will double for each iteration performed. In total we will 'allocate' $16 * 2$ useful threads which equals 32 threads initially. This iterative process can be seen in table \ref{tab:half-warp}.
 
 \begin{table}[H]
 	\centering
@@ -192,7 +192,8 @@ What we do here is take a fixed amount of threads (we choose 16) per block, if y
 		16 & 16 & 256 \\ 
 		32 & 16 & 512 \\ 
 		64 & 16 & 1024 \\ 
-		128 & 16 & 2048 \\ 
+		128 & 16 & 2048 \\
+		... & ... & ... \\ 
 	\end{tabular}
 	\caption{Half-warp thread configuration}
 	\label{tab:half-warp}
@@ -200,7 +201,7 @@ What we do here is take a fixed amount of threads (we choose 16) per block, if y
 
 \textbf{32 threads with increasing multiple of 32 and eventually increasing block size:}
 
-In this plot we use 32 threads per block but we double the amount of threads until we reached 1024 then we maintain the 1024 threads and start increasing the block count, this can be seen in table \ref{tab:full-warp}.
+In this plot we use 32 threads per block, but we double the amount of threads until we reach 1024 threads, then we maintain this value and start increasing the block count, this can be seen in table \ref{tab:full-warp}.
 
 \begin{table}[H]
 	\centering
@@ -214,26 +215,27 @@ In this plot we use 32 threads per block but we double the amount of threads unt
 		1 & 512 & 512 \\ 
 		1 & 1024 & 1024 \\ 
 		2 & 1024 & 2048 \\ 
+		... & ... & ... \\ 
 	\end{tabular}
 	\caption{Full-warp thread configuration}
 	\label{tab:full-warp}
 \end{table}
 
-We can clearly see that for each value of x both plots have the exact same amount of threads but a different duration. We can determine from figure \ref{fig:graph-thread-inversion} that using more blocks instead of threads does increase performance, the blue area shown in the graph illustrates the moment our full-warp graph start using multiple blocks as well, shortly after that we can actually see that the full-warp plot overtakes the half-warp plot in performance. At a certain minimum we can see that the probably the scheduling overhead creates a drag in performance and the duration actually increases.
+We can clearly see that for each value of x both plots have the exact same amount of threads but a different duration. We can determine from figure \ref{fig:graph-thread-inversion} that using more blocks instead of threads does increase performance, the blue area shown in the graph illustrates the moment our full-warp graph start using multiple blocks as well, shortly after that we can actually see that the full-warp plot overtakes the half-warp plot in performance. At a certain minimum we can see that the scheduling overhead most likely creates a drag in performance and the duration actually increases.
 
 
 \begin{figure}[htbp]
 	\centering
 	\includegraphics[width=\textwidth]{./images/graph-thread-inversion.png}
-	\caption{Graph of the inversion code measurements with increasing block sizes}
+	\caption{Graph comparing half-warp and full-warp with increasing block size}
 	\label{fig:graph-thread-inversion}
 \end{figure}
 
 
 \subsection{Part 2}
-In figure \ref{fig:graph-blur-gauss} its clear that there is a processing speed up when the one dimensional colour array gets ordered beforehand, this way the cores in the GPU can all first focus on the more difficult red value calculation and afterwards can perform the easier inversion calculation. This is called divergence, this problem is solved when using the ordered array since cores do not stay idle for long when all perform the same calculation.
+In figure \ref{fig:graph-blur-gauss} its clear that there is a processing speed up when the one dimensional colour array gets ordered beforehand, this way the cores in the GPU can all first focus on the more difficult red value calculation and afterwards perform the easier inversion calculation. This is called divergence, this problem is solved when using the ordered array since cores do not stay idle for long when all perform roughly the same calculation.
 
-We cal also see that certain performance loss happens when we reach a block size that is a multiple of 40, this happens at 40 and 80 blocks and perhaps even further. This has probably something to do with the actual hardware limits of our GPU.
+We can also see that certain performance loss occurs when we reach a block size that is a multiple of 40, this happens at 40 and 80 blocks and perhaps even further. This has probably something to do with the actual hardware limits of our GPU.
 
 \begin{figure}[htbp]
 	\centering
@@ -242,11 +244,11 @@ We cal also see that certain performance loss happens when we reach a block size
 	\label{fig:graph-blur-gauss}
 \end{figure}
 
-Notably we made an additional test where we created a .ppm image that has a 0,0,255 (pure blue) colour on the left and a 0,0,255 (pure red) colour on the right. The result of this experiment can be seen in figure \ref{fig:red_blue}. Because we used one long 1D array where the rightmost pixel of row N gets placed right before the leftmost pixel of row N + 1. This results in the Gaussian blur to generate inaccurate red values at placed where no red is even close by. This can be seen in figure \ref{fig:red_blue_issue} (might not be clear in this document), on the left side of the image there is a vertical red coloured line across the whole length of the image.
+We made an additional test where we created a .ppm image that has a 0,0,255 (pure blue) colour on the left and a 0,0,255 (pure red) colour on the right. The result of this experiment can be seen in figure \ref{fig:red_blue}. Because we used one long 1D array where the rightmost pixel of row N gets placed right before the leftmost pixel of row N + 1. This results in the Gaussian blur to generate inaccurate red values at places where no red may even be close by. This can be seen in figure \ref{fig:red_blue_issue} (might not be clear in this document), on the left side of the image there is a vertical red coloured line across the whole length of the image.
 
 Somehow the centreline of the output image seems to have gotten a higher red value even though the calculation for these pixels largely depends on the value of its right sided neighbours.
 
-A clearer image of the left sided part of figure \ref{fig:red_blue_issue} can be found in Appendix for figure \ref{fig:cropped-gaus}.
+A clearer image of the left sided part of figure \ref{fig:red_blue_issue} can be found in figure \ref{fig:cropped-gaus} in the Appendix.
 
 \begin{figure}[htbp]
 	\centering
@@ -267,11 +269,13 @@ A clearer image of the left sided part of figure \ref{fig:red_blue_issue} can be
 \end{figure}
 
 \section{Conclusion}
-As you can see from figure \ref{fig:three_images}, the results look to be correct, the inverted Gaussian Anna is identical for both our ordered and unordered one dimensional array, since the code remained largely the same.
+As you can see from figure \ref{fig:three_images}, the results look to be correct, the inverted Gaussian Anna is identical for both our ordered and unordered one dimensional array.
 
 When doing our measurements for the half- and full-warp configuration we expected the half-warp performance to be worse than the full-warp performance, this seemed not to be the case, it seems that using more blocks in this scenario gives a greater performance boost.
 
-The issues with the one dimensional array that we discussed earlier do not have any significant effect on the output, these effects are almost unnoticeable in normal images which can be determined from figure \ref{fig:gauss-anna}.
+The issues with the one dimensional array that we discussed earlier does not have any significant effect on the output, these effects are almost unnoticeable in normal images which can be determined from figure \ref{fig:gauss-anna}.
+
+During programming we encountered some issues when calculating the strides, at first we used $strides = n / 1024$ this was supposed to be a temporary solution since we decided to test our code first with a single block and 1024 threads, which is correct in that scenario. We forgot to change this equation afterwards and got some weird timing related issues, but was luckily fairly easy to resolve.
 
 
 \begin{figure}[htbp]
@@ -301,7 +305,7 @@ The issues with the one dimensional array that we discussed earlier do not have 
 
 
 \section{Appendix}
-Note: the code provided below also contains our timing code as well as the code used to make our csv data needed for our visualization.
+Note: the code provided below also contains our timing code as well as the code used to make our csv data needed for our visualisations.
 
 \subsection{Images}
 
