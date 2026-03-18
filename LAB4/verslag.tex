@@ -49,14 +49,14 @@
 \pagestyle{fancy}
 \fancyhf{}
 
-\fancyhead[L]{\textbf{Labo 4 - }}
+\fancyhead[L]{\textbf{Labo 4 - Optimization techniques}}
 \fancyfoot[L]{AJ 25–26}
 \fancyfoot[C]{Robin De Vos, Anthony Tacquet}
 \fancyfoot[R]{\thepage}
 \setlength{\headheight}{15pt}
 
 
-\title{Labo 4 - }
+\title{Labo 4 - Optimization techniques}
 \author{Robin De Vos (MEIECFS)\\ Anthony Tacquet (MEISWE)}
 \date{March 2026}
 
@@ -80,16 +80,93 @@
 
 \section{Context}
 % Describe the problem statement/goal of the lab.
+\subsection{Part 1- Coalesced memory access}
+The goal of part 1 of this lab was to show the idea of coalesced memory access, we can show this by comparing the copy and transpose operation execution times on an array.
+
+Since the copy operation makes threads within warps access the same memory group less delay will occur in comparison with the transpose operation that will make threads within a warp access different memory groups (for bigger array sizes at least).
+
+A comparison between the operation on the GPU and CPU is also required for this part of the lab exercise, this for both the copy and the transpose operation.
+
+\subsection{Question 1: Threads migrate data from global to shared memory, where to put \_\_syncthreads()}
+
+You have to add \_\_syncthreads() at two places in code:
+\begin{itemize}
+	\item After migrating items to shared memory to ensure shared memory is fully populated
+	\item After processing the data in shared memory, ensure all processes are done before moving the results
+\end{itemize}
 
 
 \section{Methodology}
 \label{sec:methodology}
 % Explain how you tackle the problem and how the code works.
+\subsection{Part 1 - Coalesced memory access}
+For our measurements we again decided to take average measurements of 20 samples and for our GPU function we used the arbitrary values of 10 Blocks and 1024 Threads.
+Each measurement we took was with an incremented exponent for the dimension of the array. The matrix $N * N$ with $N = 2^p$ and p can be calulated as $p_n = p_0 + \sum_{i=1}^{n} 1 = p_0 + n$ with $n$ the max amount of iterations which is $n = 9$ and $p_0$ the initial exponent which is $p_0 = 1$.
+The code snippet can be seen in listing \ref{lst:gpu-copy} and \ref{lst:gpu-transpose}.
 
+\begin{lstlisting}[language=CUDA, caption={GPU Copy Code}, label={lst:gpu-copy}]
+__global__ void copy(float *a, float *r, int n) {
+	int idx = threadIdx.x + blockIdx.x * blockDim.x;
+	int strides = n / (blockDim.x * gridDim.x);
+	
+	for (int i = 0; i < strides; i++) {
+		int array_index = idx + (i * blockDim.x);
+		
+		if (array_index < n) {
+			r[array_index] = a[array_index];
+		}
+	}
+}
+
+\end{lstlisting}
+
+\begin{lstlisting}[language=CUDA, caption={GPU Transpose Code}, label={lst:gpu-transpose}]
+__global__ void transpose(float *a, float *r, int n, int N) {
+	int idx = threadIdx.x + blockIdx.x * blockDim.x;
+	int strides = n / (blockDim.x * gridDim.x);
+	
+	for (int i = 0; i < strides; i++) {
+		int array_index = idx + (i * blockDim.x);
+		
+		int row = array_index / N;
+		int col = array_index % N;
+		if (array_index < n) {
+			r[array_index] = a[col*N+row];
+		}
+	}
+}
+
+\end{lstlisting}
 
 \section{Observations/results}
 % From your experiments what do you observe and link this to your expectations/understanding of  GPU programming.
 
+\subsection{Part 1 - Coalesced memory access}
+Both figure \ref{fig:copy-graph} and \ref{fig:transpose-graph} show a similar trend, where initially the CPU is faster, but this changes quickly for increasing matrix sizes, while the gpu operation duration remains rather constant.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{./images/copy-graph.png}
+	\caption{Duration comparison for the copy operation between gpu and cpu with increasing array sizes}
+	\label{fig:copy-graph}
+\end{figure}
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{./images/transpose-graph.png}
+	\caption{Duration comparison for the transpose operation between gpu and cpu with increasing array sizes}
+	\label{fig:transpose-graph}
+\end{figure}
+
+% Observe how performance changes with matrix size and access pattern (which is faster and why?).
+As seen in figure \ref{fig:operation-graph} the copy operation is at larger matrix sizes faster mostly due to coalesced memory but also because the copy operation is an easier operation than the transpose operation even if this difference is rather small.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{./images/operation-graph.png}
+	\caption{Operation comparison between copy and transpose operation with increasing array sizes}
+	\label{fig:operation-graph}
+\end{figure}
 
 \section{Conclusion}
 
