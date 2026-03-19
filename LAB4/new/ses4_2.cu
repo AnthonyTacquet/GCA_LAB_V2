@@ -25,7 +25,7 @@ void write_to_csv(std::ofstream &csv_file, int n_times_n, float ms) {
 }
 
 int main (void) {
-    float *d_a, *d_b, *d_r;
+    int *d_a, *d_b, *d_r;
     int N = 2;
 
     std::ofstream csv_file("data_ses4_2.csv");
@@ -47,27 +47,27 @@ int main (void) {
         float total_ms = 0;
 
         // Create matrix
-        std::vector<float> matrixa;
-        std::vector<float> matrixb;
+        std::vector<int> matrixa;
+        std::vector<int> matrixb;
         srand((unsigned)time(NULL));
 
         for (int i = 0; i < N * N; i++){
-            float randomValue = static_cast<float>(std::rand()) / RAND_MAX * 100; // Generates between 0 and 100
+            int randomValue = static_cast<int>(std::rand()) / RAND_MAX * 100; // Generates between 0 and 100
             randomValue = std::round(randomValue * 100.0f) / 100.0f;
             matrixa.push_back(randomValue);
             matrixb.push_back(randomValue + 1);
         }
 
         // Allocate output
-        std::vector<float> res(N * N);
+        std::vector<int> res(N * N);
 
         // Allocate Device memory
-        cudaMalloc((void**)&d_a, N * N * sizeof(float));
-        cudaMalloc((void**)&d_b, N * N * sizeof(float));
-        cudaMalloc((void**)&d_r, N * N * sizeof(float));
+        cudaMalloc((void**)&d_a, N * N * sizeof(int));
+        cudaMalloc((void**)&d_b, N * N * sizeof(int));
+        cudaMalloc((void**)&d_r, N * N * sizeof(int));
 
-        cudaMemcpy(d_a, matrixa.data(), N * N * sizeof(float), cudaMemcpyHostToDevice);
-        cudaMemcpy(d_b, matrixb.data(), N * N * sizeof(float), cudaMemcpyHostToDevice);
+        cudaMemcpy(d_a, matrixa.data(), N * N * sizeof(int), cudaMemcpyHostToDevice);
+        cudaMemcpy(d_b, matrixb.data(), N * N * sizeof(int), cudaMemcpyHostToDevice);
 
         // take an average
         for (int i = 0; i < COUNT; i++) {
