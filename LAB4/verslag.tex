@@ -147,20 +147,89 @@ __global__ void transpose(float *a, float *r, int n, int N) {
 
 \end{lstlisting}
 
+\subsection{Part 2 - Global, shared and constant memory}
+
+
+
+\begin{lstlisting}[language=CUDA, caption={CUDA  code for global memory mutliplication}, label={lst:global-mem}]
+__global__ void multiply(int *a, int *b, int *r, int n, int N) {
+	int idx = threadIdx.x + blockIdx.x * blockDim.x;
+	
+	int row_r = idx / N;
+	int col_r = idx % N;
+	
+	if (idx < n) {
+		for(int i = 0; i < N; i++){
+			r[idx] += a[row_r * N + i] * b[i * N + col_r];
+		}
+	}
+}
+\end{lstlisting}
+
+For both listing \ref{lst:shared-mem} and \ref{lst:constant-mem} we had to compile and execute this code for each matrix size we wanted to take measurements from, since the memory size had to be defined during compile time.
+
+Listing \ref{lst:shared-mem} uses a synchronisation step after copying the data from global to shared memory before any operations can be performed on the shared memory data, otherwise we would have data races.
+
+
+\begin{lstlisting}[language=CUDA, caption={CUDA code for shared memory multiplication}, label={lst:shared-mem}]
+#define N 128
+
+__global__ void multiply(int *a, int *b, int *r, int n) {
+	int idx = threadIdx.x + blockIdx.x * blockDim.x;
+	
+	__shared__ int shared[3 * (N * N)];
+	shared[idx] = a[idx];
+	shared[(N * N) + idx] = b[idx];
+	__syncthreads();
+	
+	int row_r = idx / N;
+	int col_r = idx % N;
+	
+	if (idx < n) {
+		for(int i = 0; i < N; i++){
+			//r[idx] += a[row_r * N + i] * b[i * N + col_r];
+			shared[2 * (N * N) + idx] += shared[row_r * N + i] * shared[(N * N) + (i * N + col_r)];
+		}
+	}
+	
+	r[idx] = shared[2 * (N * N) + idx];
+}
+\end{lstlisting}
+
+\begin{lstlisting}[language=CUDA, caption={CUDA code for constant memory multiplication}, label={lst:constant-mem}]
+#define N 128
+
+__constant__ int a[N * N];
+__constant__ int b[N * N];
+
+__global__ void multiply(int *r, int n) {
+	int idx = threadIdx.x + blockIdx.x * blockDim.x;
+	
+	int row_r = idx / N;
+	int col_r = idx % N;
+	
+	if (idx < n) {
+		for(int i = 0; i < N; i++){
+			r[idx] += a[row_r * N + i] * b[i * N + col_r];
+		}
+	}
+}
+\end{lstlisting}
+
 \section{Observations/results}
 % From your experiments what do you observe and link this to your expectations/understanding of  GPU programming.
 
 \subsection{Part 1 - Coalesced memory access}
 Both figure \ref{fig:copy-graph} and \ref{fig:transpose-graph} show a similar trend, where initially the CPU is faster, but this changes quickly for increasing matrix sizes, while the gpu operation duration remains rather constant.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
 	\centering
 	\includegraphics[width=\textwidth]{./images/copy-graph.png}
 	\caption{Duration comparison for the copy operation between gpu and cpu with increasing array sizes}
 	\label{fig:copy-graph}
 \end{figure}
 
-\begin{figure}[htbp]
+\begin{figure}[H]
 	\centering
 	\includegraphics[width=\textwidth]{./images/transpose-graph.png}
 	\caption{Duration comparison for the transpose operation between gpu and cpu with increasing array sizes}
@@ -170,11 +239,21 @@ Both figure \ref{fig:copy-graph} and \ref{fig:transpose-graph} show a similar tr
 % Observe how performance changes with matrix size and access pattern (which is faster and why?).
 As seen in figure \ref{fig:operation-graph} the copy operation is at larger matrix sizes faster mostly due to coalesced memory but also because the copy operation is an easier operation than the transpose operation even if this difference is rather small.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
 	\centering
 	\includegraphics[width=\textwidth]{./images/operation-graph.png}
 	\caption{Operation comparison between copy and transpose operation with increasing array sizes}
 	\label{fig:operation-graph}
+\end{figure}
+
+\subsection{Part 2 - Global, shared and constant memory}
+Since Shared memory and Constant memory have a limited size we were only able to take measurements up to matrix sizes of 64 * 64.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=\textwidth]{./images/memory-graph.png}
+	\caption{Comparison between different memory types used}
+	\label{fig:memory-graph}
 \end{figure}
 
 \section{Conclusion}
