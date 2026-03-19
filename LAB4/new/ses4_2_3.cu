@@ -5,11 +5,10 @@
 #include <vector>
 #include <time.h>
 
-#define N 32
-#define M 32
+#define N 2
 
-__constant__ int a[N * M];
-__constant__ int b[N * M];
+__constant__ int a[N * N];
+__constant__ int b[N * N];
 
 __global__ void multiply(int *r, int n) {
     int idx = threadIdx.x + blockIdx.x * blockDim.x;
@@ -24,78 +23,86 @@ __global__ void multiply(int *r, int n) {
     }
 }
 
-int main (void) {
-    int *d_r;
+void write_to_csv(std::ofstream &csv_file, int n_times_n, float ms) {
+    csv_file << n_times_n << "," << ms << "\n";
+}
 
-    // Read the image
-    std::vector<int> matrixa;
+int main (void) {
+    float *d_a, *d_b, *d_r;
+
+    std::ofstream csv_file("data_ses4_2_3.csv", std::ios::app);
+    csv_file << "n_times_n,ms\n";
+
+    // #############################################################
+
+    int MAX_BLOCKS = 5;
+    int BLOCKS = 10;
+
+    int p = 1;
+    int p_max = 9;
+
+    int THREADS = 1024;
+    int COUNT = 20;
+
+    float total_ms = 0;
+
+    // Create matrix
+    std::vector<float> matrixa;
+    std::vector<float> matrixb;
     srand((unsigned)time(NULL));
 
-
-    std::vector<int> matrixb;
-
-    for (int i = 0; i < N * M; i++) {
-        int randomValue = std::rand() % 101; // Generates a number between 0 and 100
+    for (int i = 0; i < N * N; i++){
+        float randomValue = static_cast<float>(std::rand()) / RAND_MAX * 100; // Generates between 0 and 100
+        randomValue = std::round(randomValue * 100.0f) / 100.0f;
         matrixa.push_back(randomValue);
-        matrixb.push_back(randomValue + 1);
+        matrixb.push_back(randomValue);
     }
 
     // Allocate output
-    std::vector<int> res(N * M);
+    std::vector<float> res(N * N);
 
     // Allocate Device memory
-    cudaMalloc((void**)&d_r, N * M * sizeof(int));
+    cudaMalloc((void**)&d_r, N * N * sizeof(float));
 
     cudaMemcpyToSymbol(a, matrixa.data(), N * M * sizeof(int));
     cudaMemcpyToSymbol(b, matrixb.data(), N * M * sizeof(int));
 
-    cudaEvent_t start_cuda, stop_cuda;
-    cudaEventCreate(&start_cuda);
-    cudaEventCreate(&stop_cuda);
-    cudaEventRecord(start_cuda);
+    // take an average
+    for (int i = 0; i < COUNT; i++) {
+        // Start Timing
+        cudaEvent_t start_cuda, stop_cuda;
+        cudaEventCreate(&start_cuda);
+        cudaEventCreate(&stop_cuda);
+        cudaEventRecord(start_cuda);
 
-    multiply<<<1,N*M>>>(d_r, N * M);
+        // Run the Device code
+        multiply<<<BLOCKS, THREADS>>>(d_r, N * N);
 
-    cudaEventRecord(stop_cuda);
-    cudaEventSynchronize(stop_cuda);
-    float ms;
-    cudaEventElapsedTime(&ms, start_cuda, stop_cuda);
+        // Stop timing
+        cudaEventRecord(stop_cuda);
+        cudaEventSynchronize(stop_cuda);
+        float ms;
+        cudaEventElapsedTime(&ms, start_cuda, stop_cuda);
 
-    cudaMemcpy(res.data(), d_r, N * M * sizeof(int), cudaMemcpyDeviceToHost);
-
-    std::cout << "SIZE MATRIX: " << matrixa.size() << std::endl;
-
-
-    for (int row = 0; row < N; row++){
-        for (int col = 0; col < M; col++){
-            std::cout << matrixa[row * N + col]  << "\t";
-        }
-        std::cout << std::endl;
+        total_ms += ms;
     }
-    std::cout << "SIZE MATRIX B: " << matrixb.size() << std::endl;
+    
+    float avg_ms = total_ms / COUNT;
+    int strides = (N*N) / (BLOCKS * THREADS);
 
+    float bytes_transferred = N * N * 4;
+    double bw = (bytes_transferred / (avg_ms * pow(10,6)));
 
-    for (int row = 0; row < N; row++){
-        for (int col = 0; col < M; col++){
-            std::cout << matrixb[row * N + col]  << "\t";
-        }
-        std::cout << std::endl;
-    }
+    write_to_csv(csv_file, N*N, avg_ms);
+    std::cout << "Avg duration for " << BLOCKS << " blocks, " << THREADS << " size: " << N << " and equals a bandwidth of " << bw << "GB/s and took " << avg_ms << " ms" << std::endl;
 
-    std::cout << "SIZE RES: " << res.size() << std::endl;
-
-    for (int row = 0; row < M; row++){
-        for (int col = 0; col < N; col++){
-            std::cout << res[row * M + col]  << "\t";
-        }
-        std::cout << std::endl;
-    }
-
-    std::cout << "TIME: " << ms << std::endl;
+    // #############################################################
 
     cudaFree(a);
     cudaFree(b);
     cudaFree(d_r);
+
+    csv_file.close();
     
     return 0;
 }

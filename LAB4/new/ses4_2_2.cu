@@ -5,15 +5,12 @@
 #include <vector>
 #include <time.h>
 
-#define N 32
-#define M 32
-
-__global__ void multiply(int *a, int *b, int *r, int n) {
+__global__ void multiply(int *a, int *b, int *r, int n, int N) {
     int idx = threadIdx.x + blockIdx.x * blockDim.x;
 
-    __shared__ int shared[3 * (M * N)];
+    __shared__ int shared[3 * (N * N)];
     shared[idx] = a[idx];
-    shared[(M * N) + idx] = b[idx];
+    shared[(N * N) + idx] = b[idx];
     __syncthreads();
 
     int row_r = idx / N;
@@ -22,87 +19,99 @@ __global__ void multiply(int *a, int *b, int *r, int n) {
     if (idx < n) {
         for(int i = 0; i < N; i++){
            //r[idx] += a[row_r * N + i] * b[i * N + col_r];
-           shared[2 * (M * N) + idx] += shared[row_r * N + i] * shared[(M * N) + (i * N + col_r)];
+           shared[2 * (N * N) + idx] += shared[row_r * N + i] * shared[(N * N) + (i * N + col_r)];
         }
     }
 
-    r[idx] = shared[2 * (M * N) + idx];
+    r[idx] = shared[2 * (N * N) + idx];
+}
+
+void write_to_csv(std::ofstream &csv_file, int n_times_n, float ms) {
+    csv_file << n_times_n << "," << ms << "\n";
 }
 
 int main (void) {
-    int *d_a,*d_b, *d_r;
+    float *d_a, *d_b, *d_r;
+    int N = 2;
 
-    // Read the image
-    std::vector<int> matrixa;
-    srand((unsigned)time(NULL));
+    std::ofstream csv_file("data_ses4_2_2.csv");
+    csv_file << "n_times_n,ms\n";
 
+    // #############################################################
 
-    std::vector<int> matrixb;
+    int MAX_BLOCKS = 5;
+    int BLOCKS = 10;
 
-    for (int i = 0; i < N * M; i++) {
-        int randomValue = std::rand() % 101; // Generates a number between 0 and 100
-        matrixa.push_back(randomValue);
-        matrixb.push_back(randomValue + 1);
-    }
+    int p = 1;
+    int p_max = 9;
 
-    // Allocate output
-    std::vector<int> res(N * M);
+    int THREADS = 1024;
+    int COUNT = 20;
 
-    // Allocate Device memory
-    cudaMalloc((void**)&d_a, N * M * sizeof(int));
-    cudaMalloc((void**)&d_b, N * M * sizeof(int));
-    cudaMalloc((void**)&d_r, N * M * sizeof(int));
+    for ( ; p <= p_max; p++) {
+        N = pow(2, p);
+        float total_ms = 0;
 
-    cudaMemcpy(d_a, matrixa.data(), N * M * sizeof(int), cudaMemcpyHostToDevice);
-    cudaMemcpy(d_b, matrixb.data(), N * M * sizeof(int), cudaMemcpyHostToDevice);
+        // Create matrix
+        std::vector<float> matrixa;
+        std::vector<float> matrixb;
+        srand((unsigned)time(NULL));
 
-    cudaEvent_t start_cuda, stop_cuda;
-    cudaEventCreate(&start_cuda);
-    cudaEventCreate(&stop_cuda);
-    cudaEventRecord(start_cuda);
-
-    multiply<<<1,N*M>>>(d_a, d_b,d_r, N * M);
-
-    cudaEventRecord(stop_cuda);
-    cudaEventSynchronize(stop_cuda);
-    float ms;
-    cudaEventElapsedTime(&ms, start_cuda, stop_cuda);
-
-    cudaMemcpy(res.data(), d_r, N * M * sizeof(int), cudaMemcpyDeviceToHost);
-
-    std::cout << "SIZE MATRIX: " << matrixa.size() << std::endl;
-
-
-    for (int row = 0; row < N; row++){
-        for (int col = 0; col < M; col++){
-            std::cout << matrixa[row * N + col]  << "\t";
+        for (int i = 0; i < N * N; i++){
+            float randomValue = static_cast<float>(std::rand()) / RAND_MAX * 100; // Generates between 0 and 100
+            randomValue = std::round(randomValue * 100.0f) / 100.0f;
+            matrixa.push_back(randomValue);
+            matrixb.push_back(randomValue + 1);
         }
-        std::cout << std::endl;
-    }
-    std::cout << "SIZE MATRIX B: " << matrixb.size() << std::endl;
 
+        // Allocate output
+        std::vector<float> res(N * N);
 
-    for (int row = 0; row < N; row++){
-        for (int col = 0; col < M; col++){
-            std::cout << matrixb[row * N + col]  << "\t";
+        // Allocate Device memory
+        cudaMalloc((void**)&d_a, N * N * sizeof(float));
+        cudaMalloc((void**)&d_b, N * N * sizeof(float));
+        cudaMalloc((void**)&d_r, N * N * sizeof(float));
+
+        cudaMemcpy(d_a, matrixa.data(), N * N * sizeof(float), cudaMemcpyHostToDevice);
+        cudaMemcpy(d_b, matrixb.data(), N * N * sizeof(float), cudaMemcpyHostToDevice);
+
+        // take an average
+        for (int i = 0; i < COUNT; i++) {
+            // Start Timing
+            cudaEvent_t start_cuda, stop_cuda;
+            cudaEventCreate(&start_cuda);
+            cudaEventCreate(&stop_cuda);
+            cudaEventRecord(start_cuda);
+
+            // Run the Device code
+            multiply<<<BLOCKS, THREADS>>>(d_a, d_b, d_r, N * N, N);
+
+            // Stop timing
+            cudaEventRecord(stop_cuda);
+            cudaEventSynchronize(stop_cuda);
+            float ms;
+            cudaEventElapsedTime(&ms, start_cuda, stop_cuda);
+
+            total_ms += ms;
         }
-        std::cout << std::endl;
+        
+        float avg_ms = total_ms / COUNT;
+        int strides = (N*N) / (BLOCKS * THREADS);
+
+        float bytes_transferred = N * N * 4;
+        double bw = (bytes_transferred / (avg_ms * pow(10,6)));
+
+        write_to_csv(csv_file, N*N, avg_ms);
+        std::cout << "Avg duration for " << BLOCKS << " blocks, " << THREADS << " size: " << N << " and equals a bandwidth of " << bw << "GB/s and took " << avg_ms << " ms" << std::endl;
     }
 
-    std::cout << "SIZE RES: " << res.size() << std::endl;
-
-    for (int row = 0; row < M; row++){
-        for (int col = 0; col < N; col++){
-            std::cout << res[row * M + col]  << "\t";
-        }
-        std::cout << std::endl;
-    }
-
-    std::cout << "TIME: " << ms << std::endl;
+    // #############################################################
 
     cudaFree(d_a);
     cudaFree(d_b);
     cudaFree(d_r);
+
+    csv_file.close();
     
     return 0;
 }

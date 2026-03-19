@@ -80,12 +80,17 @@
 
 \section{Context}
 % Describe the problem statement/goal of the lab.
-\subsection{Part 1- Coalesced memory access}
-The goal of part 1 of this lab was to show the idea of coalesced memory access, we can show this by comparing the copy and transpose operation execution times on an array.
+\subsection{Part 1 - Coalesced memory access}
+The goal of part 1 of this lab is to show the idea of coalesced memory access, we can show this by comparing the copy and transpose array-operation execution times.
 
-Since the copy operation makes threads within warps access the same memory group less delay will occur in comparison with the transpose operation that will make threads within a warp access different memory groups (for bigger array sizes at least).
+Since the copy operation makes threads within warps access more or less the same memory group less delay will occur in comparison with the transpose operation that will make threads within a warp access different memory groups (more noticeable for larger arrays).
 
 A comparison between the operation on the GPU and CPU is also required for this part of the lab exercise, this for both the copy and the transpose operation.
+
+\subsection{Part 2 - Global, shared and constant memory}
+For part 2 of this lab assignment we had to compare the execution times for the multiply operation on two matrices, the comparison had to be made between using global, shared and constant memory.
+
+For simplicity we decided to work with just 10 Blocks and 1024 Threads as well as only use square matrices.
 
 \subsection{Question 1: Threads migrate data from global to shared memory, where to put \_\_syncthreads()}
 
@@ -104,6 +109,8 @@ For our measurements we again decided to take average measurements of 20 samples
 Each measurement we took was with an incremented exponent for the dimension of the array. The matrix $N * N$ with $N = 2^p$ and p can be calulated as $p_n = p_0 + \sum_{i=1}^{n} 1 = p_0 + n$ with $n$ the max amount of iterations which is $n = 9$ and $p_0$ the initial exponent which is $p_0 = 1$.
 The code snippet can be seen in listing \ref{lst:gpu-copy} and \ref{lst:gpu-transpose}.
 
+The CUDA code for the matrix copy is quite easy to understand, each thread has its own matrix cell that it has to copy to the other matrix.
+
 \begin{lstlisting}[language=CUDA, caption={GPU Copy Code}, label={lst:gpu-copy}]
 __global__ void copy(float *a, float *r, int n) {
 	int idx = threadIdx.x + blockIdx.x * blockDim.x;
@@ -119,6 +126,8 @@ __global__ void copy(float *a, float *r, int n) {
 }
 
 \end{lstlisting}
+
+The transpose code is slightly more challenging, each thread calculates its row and column position and calculate what cell has to be copied into the resulting matrix according to the formula $index = col * N + row$.
 
 \begin{lstlisting}[language=CUDA, caption={GPU Transpose Code}, label={lst:gpu-transpose}]
 __global__ void transpose(float *a, float *r, int n, int N) {
