@@ -5,7 +5,7 @@
 #include <vector>
 #include <time.h>
 
-#define N 2
+#define N 128
 
 __global__ void multiply(int *a, int *b, int *r, int n) {
     int idx = threadIdx.x + blockIdx.x * blockDim.x;
@@ -78,7 +78,7 @@ int main (void) {
         cudaEventRecord(start_cuda);
 
         // Run the Device code
-        multiply<<<BLOCKS, THREADS>>>(d_a, d_b, d_r, N * N, N);
+        multiply<<<BLOCKS, THREADS>>>(d_a, d_b, d_r, N * N);
 
         // Stop timing
         cudaEventRecord(stop_cuda);

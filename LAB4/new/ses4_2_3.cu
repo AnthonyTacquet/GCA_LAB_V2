@@ -5,7 +5,7 @@
 #include <vector>
 #include <time.h>
 
-#define N 8
+#define N 128
 
 __constant__ int a[N * N];
 __constant__ int b[N * N];

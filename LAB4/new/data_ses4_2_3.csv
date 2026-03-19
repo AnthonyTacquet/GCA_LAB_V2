@@ -2,3 +2,15 @@ n_times_n,ms
 4,0.0067552
 n_times_n,ms
 16,0.0066128
+n_times_n,ms
+64,0.006864
+n_times_n,ms
+256,0.01416
+n_times_n,ms
+1024,0.065888
+n_times_n,ms
+4096,0.142642
+n_times_n,ms
+4096,0.200918
+n_times_n,ms
+4096,0.201635
