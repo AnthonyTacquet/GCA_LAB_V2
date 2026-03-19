@@ -35,12 +35,7 @@ int main (void) {
 
     // #############################################################
 
-    int MAX_BLOCKS = 5;
     int BLOCKS = 10;
-
-    int p = 1;
-    int p_max = 9;
-
     int THREADS = 1024;
     int COUNT = 20;
 
@@ -64,8 +59,8 @@ int main (void) {
     // Allocate Device memory
     cudaMalloc((void**)&d_r, N * N * sizeof(int));
 
-    cudaMemcpyToSymbol(a, matrixa.data(), N * M * sizeof(int));
-    cudaMemcpyToSymbol(b, matrixb.data(), N * M * sizeof(int));
+    cudaMemcpyToSymbol(a, matrixa.data(), N * N * sizeof(int));
+    cudaMemcpyToSymbol(b, matrixb.data(), N * N * sizeof(int));
 
     // take an average
     for (int i = 0; i < COUNT; i++) {
