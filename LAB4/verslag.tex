@@ -66,13 +66,12 @@
 
 % --- Title page (no headers/footers) ---
 \begin{titlepage}
-	\begin{figure}[t]
-		\begin{center}
-			\includegraphics[width=5cm]{images/logo-eps-converted-to.pdf}
-		\end{center}
-		
-	\end{figure}
 	\maketitle
+	
+	\begin{center}
+		\includegraphics[width=3cm]{images/Sedesucl.jpg}
+	\end{center}
+	
 	\thispagestyle{empty}
 \end{titlepage}
 
@@ -100,18 +99,13 @@ You have to add \_\_syncthreads() at two places in code:
 	\item After processing the data in shared memory, ensure all processes are done before moving the results
 \end{itemize}
 
-\subsection{Question 2: How much time does memory migration take (CPU to GPU global; GPU global to
-GPU shared)?}
+\subsection{Question 2: How much time does memory migration take (CPU to GPU global; GPU global to GPU shared)?}
 Memory migration times operate on vastly different scales depending on the hardware path:
 \begin{itemize}
 	\item CPU to GPU global: Takes on the order of milliseconds because data must travel off-chip across the slower PCIe bus.
 
 	\item GPU global to GPU shared: Takes on the order of nanoseconds to microseconds since it occurs on-chip with much higher bandwidth and lower latency.
 \end{itemize}
-
-\subsection{Question 3: How much time does memory migration take (CPU to GPU global; GPU global to
-GPU shared)?}
-
 
 \section{Methodology}
 \label{sec:methodology}
@@ -142,36 +136,28 @@ __global__ void copy(float *a, float *r, int n) {
 The transpose code is slightly more challenging, each thread calculates its row and column position and calculate what cell has to be copied into the resulting matrix according to the formula $index = col * N + row$.
 
 \begin{lstlisting}[language=CUDA, caption={GPU Transpose Code}, label={lst:gpu-transpose}]
-__global__ void transpose(float *a, float *r, int n, int N) {
+__global__ void multiply(int *a, int *b, int *r, int n, int N) {
 	int idx = threadIdx.x + blockIdx.x * blockDim.x;
-	int strides = n / (blockDim.x * gridDim.x);
-	
-	for (int i = 0; i < strides; i++) {
-		int array_index = idx + (i * blockDim.x);
-		
-		int row = array_index / N;
-		int col = array_index % N;
-		if (array_index < n) {
-			r[array_index] = a[col*N+row];
+	int row_r = idx / N;
+	int col_r = idx % N;
+	if (idx < n) {
+		for (int i = 0; i < N; i++) {
+			r[idx] += a[row_r * N + i] * b[i * N + col_r];
 		}
 	}
 }
-
 \end{lstlisting}
 
 \subsection{Part 2 - Global, shared and constant memory}
 
 
-
 \begin{lstlisting}[language=CUDA, caption={CUDA  code for global memory mutliplication}, label={lst:global-mem}]
 __global__ void multiply(int *a, int *b, int *r, int n, int N) {
 	int idx = threadIdx.x + blockIdx.x * blockDim.x;
-	
 	int row_r = idx / N;
 	int col_r = idx % N;
-	
 	if (idx < n) {
-		for(int i = 0; i < N; i++){
+		for (int i = 0; i < N; i++) {
 			r[idx] += a[row_r * N + i] * b[i * N + col_r];
 		}
 	}
@@ -184,45 +170,44 @@ Listing \ref{lst:shared-mem} uses a synchronisation step after copying the data 
 
 
 \begin{lstlisting}[language=CUDA, caption={CUDA code for shared memory multiplication}, label={lst:shared-mem}]
-#define N 128
-
-__global__ void multiply(int *a, int *b, int *r, int n) {
-	int idx = threadIdx.x + blockIdx.x * blockDim.x;
-	
-	__shared__ int shared[3 * (N * N)];
-	shared[idx] = a[idx];
-	shared[(N * N) + idx] = b[idx];
-	__syncthreads();
-	
-	int row_r = idx / N;
-	int col_r = idx % N;
+__global__ void multiply(int *r, int *a, int *b, int n, int N) {
+	extern __shared__ int shared[];
+	int idx = threadIdx.x;
 	
 	if (idx < n) {
-		for(int i = 0; i < N; i++){
-			//r[idx] += a[row_r * N + i] * b[i * N + col_r];
-			shared[2 * (N * N) + idx] += shared[row_r * N + i] * shared[(N * N) + (i * N + col_r)];
+		shared[idx]         = a[idx];        // load a
+		shared[n + idx]     = b[idx];        // load b
+		shared[2 * n + idx] = 0;             // zero result partition
+	}
+	__syncthreads();
+	
+	if (idx < n) {
+		int row_r = idx / N;
+		int col_r = idx % N;
+		for (int i = 0; i < N; i++) {
+			shared[2 * n + idx] += shared[row_r * N + i] * shared[n + i * N + col_r];
 		}
 	}
+	__syncthreads();
 	
-	r[idx] = shared[2 * (N * N) + idx];
+	if (idx < n) {
+		r[idx] = shared[2 * n + idx];
+	}
 }
 \end{lstlisting}
 
 \begin{lstlisting}[language=CUDA, caption={CUDA code for constant memory multiplication}, label={lst:constant-mem}]
-#define N 128
+#define MAX_N 64
+__constant__ int const_a[MAX_N * MAX_N];
+__constant__ int const_b[MAX_N * MAX_N];
 
-__constant__ int a[N * N];
-__constant__ int b[N * N];
-
-__global__ void multiply(int *r, int n) {
-	int idx = threadIdx.x + blockIdx.x * blockDim.x;
-	
+__global__ void multiply(int *r, int n, int N) {
+	int idx   = threadIdx.x + blockIdx.x * blockDim.x;
 	int row_r = idx / N;
 	int col_r = idx % N;
-	
 	if (idx < n) {
-		for(int i = 0; i < N; i++){
-			r[idx] += a[row_r * N + i] * b[i * N + col_r];
+		for (int i = 0; i < N; i++) {
+			r[idx] += const_a[row_r * N + i] * const_b[i * N + col_r];
 		}
 	}
 }
@@ -264,11 +249,11 @@ Since Shared memory and Constant memory have a limited size we were only able to
 
 \subsubsection{Question 1: How do the execution times of matrix multiplication compare when employing the three different memory types?}
 
-First off we can see in figure \ref{fig:memory-graph} that the constant memory implementation is the slowest, this is a bit odd as it is optimised for read-only access so one would expect it to be faster than global memory.This can possibly be explained because of uncoalesced memory access. It is however logical to be slower than shared memory since shared memory is per block and on chip, whereas constant memory is off chip. 
+First off we can see in figure \ref{fig:memory-graph} that the constant memory implementation is the slowest, this is a bit odd as it is optimised for read-only access so one would expect it to be faster than global memory. This can possibly be explained because of uncoalesced memory access. It is however logical to be slower than shared memory since shared memory is per block and on chip, whereas constant memory is off chip.
 
 \subsubsection{Question 2: How do the times scale with input and/or grid size?}
 
-Execution times remain flat for small inputs. As size increases, global memory time scales up dramatically due to bandwidth limits, while constant memory spikes much earlier due to its tiny cache. The shared memory graph incorrectly shows zero, but theoretically should scale like global memory while remaining the fastest.
+As size increases, global memory time scales up dramatically due to bandwidth limits, while constant memory spikes much earlier due to its tiny cache. The shared memory graph has the fastest operation speed, but also has the smallest buffer size, meaning that multiplication for larger matrix sizes we should only copy the row and column used for a one multiplication cell in shared memory. This is one way to continue using the faster shared memory and avoid clashing with the small buffer size.
 
 \begin{figure}[H]
 	\centering
