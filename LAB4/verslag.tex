@@ -79,27 +79,29 @@
 
 \section{Context}
 % Describe the problem statement/goal of the lab.
+For simplicity in both part 1 and 2 of this lab exercise we decided to only use square matrices.
+
 \subsection{Part 1 - Coalesced memory access}
 The goal of part 1 of this lab is to show the idea of coalesced memory access, we can show this by comparing the copy and transpose array-operation execution times.
 
 Since the copy operation makes threads within warps access more or less the same memory group less delay will occur in comparison with the transpose operation that will make threads within a warp access different memory groups (more noticeable for larger arrays).
 
-A comparison between the operation on the GPU and CPU is also required for this part of the lab exercise, this for both the copy and the transpose operation.
+A comparison between the operation times on the GPU and CPU is also required for this part of the lab exercise, this for both the copy and the transpose operation.
 
 \subsection{Part 2 - Global, shared and constant memory}
 For part 2 of this lab assignment we had to compare the execution times for the multiply operation on two matrices, the comparison had to be made between using global, shared and constant memory.
 
-For simplicity we decided to work with just 10 Blocks and 1024 Threads as well as only use square matrices.
-
 \subsection{Question 1: Threads migrate data from global to shared memory, where to put \_\_syncthreads()}
+\label{subsec:question-1}
 
 You have to add \_\_syncthreads() at two places in code:
-\begin{itemize}
-	\item After migrating items to shared memory to ensure shared memory is fully populated
-	\item After processing the data in shared memory, ensure all processes are done before moving the results
-\end{itemize}
+\begin{enumerate}
+	\item after migrating items to shared memory to ensure shared memory is fully populated;
+	\item after processing the data in shared memory, ensure all processes are done before moving the results.
+\end{enumerate}
 
 \subsection{Question 2: How much time does memory migration take (CPU to GPU global; GPU global to GPU shared)?}
+
 Memory migration times operate on vastly different scales depending on the hardware path:
 \begin{itemize}
 	\item CPU to GPU global: Takes on the order of milliseconds because data must travel off-chip across the slower PCIe bus.
@@ -111,9 +113,9 @@ Memory migration times operate on vastly different scales depending on the hardw
 \label{sec:methodology}
 % Explain how you tackle the problem and how the code works.
 \subsection{Part 1 - Coalesced memory access}
-For our measurements we again decided to take average measurements of 20 samples and for our GPU function we used the arbitrary values of 10 Blocks and 1024 Threads.
-Each measurement we took was with an incremented exponent for the dimension of the array. The matrix $N * N$ with $N = 2^p$ and p can be calulated as $p_n = p_0 + \sum_{i=1}^{n} 1 = p_0 + n$ with $n$ the max amount of iterations which is $n = 9$ and $p_0$ the initial exponent which is $p_0 = 1$.
-The code snippet can be seen in listing \ref{lst:gpu-copy} and \ref{lst:gpu-transpose}.
+For our measurements we decided to take average measurements of 20 samples and for our GPU function we used the arbitrary values of 10 Blocks and 1024 Threads.
+Each measurement we took was with an incremented exponent for the dimension of the array. The matrix $N * N$ with $N = 2^p$ and p can be calulated as $p_n = p_0 + \sum_{i=1}^{n} 1 = p_0 + n$ with $n$ the max amount of iterations $n = 9$ and $p_0$ the initial exponent $p_0 = 1$.
+The code snippets can be seen in listing \ref{lst:gpu-copy} and \ref{lst:gpu-transpose}.
 
 The CUDA code for the matrix copy is quite easy to understand, each thread has its own matrix cell that it has to copy to the other matrix.
 
@@ -133,7 +135,7 @@ __global__ void copy(float *a, float *r, int n) {
 
 \end{lstlisting}
 
-The transpose code is slightly more challenging, each thread calculates its row and column position and calculate what cell has to be copied into the resulting matrix according to the formula $index = col * N + row$.
+The transpose code is slightly more challenging, each thread calculates its row and column position and calculate what cell has to be copied into the resulting matrix according to the formula $index = col * N + row$ with N the dimension of the square matrix.
 
 \begin{lstlisting}[language=CUDA, caption={GPU Transpose Code}, label={lst:gpu-transpose}]
 __global__ void multiply(int *a, int *b, int *r, int n, int N) {
@@ -164,9 +166,7 @@ __global__ void multiply(int *a, int *b, int *r, int n, int N) {
 }
 \end{lstlisting}
 
-For both listing \ref{lst:shared-mem} and \ref{lst:constant-mem} we had to compile and execute this code for each matrix size we wanted to take measurements from, since the memory size had to be defined during compile time.
-
-Listing \ref{lst:shared-mem} uses a synchronisation step after copying the data from global to shared memory before any operations can be performed on the shared memory data, otherwise we would have data races.
+Listing \ref{lst:shared-mem} uses a synchronisation step after copying the data from global to shared memory before any operations can be performed on the shared memory data, otherwise we would have data races. Synchronisation also happens after the operation itself as mentioned in section \ref{subsec:question-1}.
 
 
 \begin{lstlisting}[language=CUDA, caption={CUDA code for shared memory multiplication}, label={lst:shared-mem}]
@@ -215,21 +215,22 @@ __global__ void multiply(int *r, int n, int N) {
 
 \section{Observations/results}
 % From your experiments what do you observe and link this to your expectations/understanding of  GPU programming.
+For all our figures we used a log scale with base 2 on both the X and Y-axis in order to better visualise the timing data, we used base 2 since our measurements were taken with increasing powers of two.
 
 \subsection{Part 1 - Coalesced memory access}
-Both figure \ref{fig:copy-graph} and \ref{fig:transpose-graph} show a similar trend, where initially the CPU is faster, but this changes quickly for increasing matrix sizes, while the gpu operation duration remains rather constant.
+Both figure \ref{fig:copy-graph} and \ref{fig:transpose-graph} show a similar trend, where initially the CPU is faster, but this changes quickly for increasing matrix sizes, while the GPU operation duration remains rather constant.
 
 \begin{figure}[H]
 	\centering
 	\includegraphics[width=\textwidth]{./images/copy-graph.png}
-	\caption{Duration comparison for the copy operation between gpu and cpu with increasing array sizes}
+	\caption{Duration comparison for the copy operation between GPU and CPU with increasing array sizes}
 	\label{fig:copy-graph}
 \end{figure}
 
 \begin{figure}[H]
 	\centering
 	\includegraphics[width=\textwidth]{./images/transpose-graph.png}
-	\caption{Duration comparison for the transpose operation between gpu and cpu with increasing array sizes}
+	\caption{Duration comparison for the transpose operation between GPU and CPU with increasing array sizes}
 	\label{fig:transpose-graph}
 \end{figure}
 
@@ -245,15 +246,15 @@ As seen in figure \ref{fig:operation-graph} the copy operation is at larger matr
 
 \subsection{Part 2 - Global, shared and constant memory}
 
-Since Shared memory and Constant memory have a limited size we were only able to take measurements up to matrix sizes of 64 * 64.
+In figure \ref{fig:memory-graph} we can clearly see that both our constant and shared memory measurement stop early in comparison with the global memory measurements. This is due to the sizes of these memories. Our constant memory has a maximum size of 64 KB shared across all threads on our CUDA device. Shared memory has a default size of 48 kB per thread block, shared across all threads within a single block.
 
 \subsubsection{Question 1: How do the execution times of matrix multiplication compare when employing the three different memory types?}
 
-First off we can see in figure \ref{fig:memory-graph} that the constant memory implementation is the slowest, this is a bit odd as it is optimised for read-only access so one would expect it to be faster than global memory. This can possibly be explained because of uncoalesced memory access. It is however logical to be slower than shared memory since shared memory is per block and on chip, whereas constant memory is off chip.
+First off in figure \ref{fig:memory-graph} we can see that the constant memory implementation is the slowest, this is a bit odd as it is optimised for read-only access so one would expect it to be faster than global memory. This can possibly be explained because of uncoalesced memory access. It is however logical to be slower than shared memory since shared memory is per block and on chip, whereas constant memory is off chip.
 
 \subsubsection{Question 2: How do the times scale with input and/or grid size?}
 
-As size increases, global memory time scales up dramatically due to bandwidth limits, while constant memory spikes much earlier due to its tiny cache. The shared memory graph has the fastest operation speed, but also has the smallest buffer size, meaning that multiplication for larger matrix sizes we should only copy the row and column used for a one multiplication cell in shared memory. This is one way to continue using the faster shared memory and avoid clashing with the small buffer size.
+As size increases, global memory time scales up dramatically due to bandwidth limits, while constant memory spikes much earlier due to its tiny cache. The shared memory graph has the fastest operation speed, but also has the smallest buffer size, meaning that we should only copy the row and column used for the multiplication of one cell in shared memory. This is one way to continue using the faster shared memory and avoid clashing with the small buffer size. We did not implement this in our code, we decided to store all three matrices ($r = a * b$) in shared memory, resulting in the earlier stop in measurement data.
 
 \begin{figure}[H]
 	\centering
