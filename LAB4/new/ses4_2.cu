@@ -1,111 +1,85 @@
-
-#include <cstdint>      // Data types
-#include <iostream>     // File operations
+#include <cstdint>
+#include <iostream>
 #include <fstream>
 #include <vector>
-#include <time.h>
-
+#include <cmath>
+#include <ctime>
 
 __global__ void multiply(int *a, int *b, int *r, int n, int N) {
     int idx = threadIdx.x + blockIdx.x * blockDim.x;
-
     int row_r = idx / N;
     int col_r = idx % N;
-
     if (idx < n) {
-        for(int i = 0; i < N; i++){
-           r[idx] += a[row_r * N + i] * b[i * N + col_r];
+        for (int i = 0; i < N; i++) {
+            r[idx] += a[row_r * N + i] * b[i * N + col_r];
         }
     }
 }
-
 
 void write_to_csv(std::ofstream &csv_file, int n_times_n, float ms) {
     csv_file << n_times_n << "," << ms << "\n";
 }
 
-int main (void) {
+int main(void) {
     int *d_a, *d_b, *d_r;
-    int N = 2;
-
-    std::ofstream csv_file("data_ses4_2.csv");
+    std::ofstream csv_file("data_global.csv");
     csv_file << "n_times_n,ms\n";
 
-    // #############################################################
-
-    int MAX_BLOCKS = 5;
-    int BLOCKS = 10;
-
-    int p = 1;
-    int p_max = 9;
-
+    int p_max   = 10;     // N up to 1024
     int THREADS = 1024;
-    int COUNT = 20;
+    int COUNT   = 20;
 
-    for ( ; p <= p_max; p++) {
-        N = pow(2, p);
+    for (int p = 1; p <= p_max; p++) {
+        int N = 1 << p;   // 2^p
+        int n = N * N;
         float total_ms = 0;
 
-        // Create matrix
-        std::vector<int> matrixa;
-        std::vector<int> matrixb;
+        std::vector<int> matrixa(n), matrixb(n);
         srand((unsigned)time(NULL));
-
-        for (int i = 0; i < N * N; i++){
-            int randomValue = static_cast<int>(std::rand()) / RAND_MAX * 100; // Generates between 0 and 100
-            randomValue = std::round(randomValue * 100.0f) / 100.0f;
-            matrixa.push_back(randomValue);
-            matrixb.push_back(randomValue + 1);
+        for (int i = 0; i < n; i++) {
+            matrixa[i] = rand() % 100;
+            matrixb[i] = rand() % 100 + 1;
         }
 
-        // Allocate output
-        std::vector<int> res(N * N);
+        cudaMalloc((void**)&d_a, n * sizeof(int));
+        cudaMalloc((void**)&d_b, n * sizeof(int));
+        cudaMalloc((void**)&d_r, n * sizeof(int));
+        cudaMemcpy(d_a, matrixa.data(), n * sizeof(int), cudaMemcpyHostToDevice);
+        cudaMemcpy(d_b, matrixb.data(), n * sizeof(int), cudaMemcpyHostToDevice);
 
-        // Allocate Device memory
-        cudaMalloc((void**)&d_a, N * N * sizeof(int));
-        cudaMalloc((void**)&d_b, N * N * sizeof(int));
-        cudaMalloc((void**)&d_r, N * N * sizeof(int));
+        int BLOCKS = (n + THREADS - 1) / THREADS;
 
-        cudaMemcpy(d_a, matrixa.data(), N * N * sizeof(int), cudaMemcpyHostToDevice);
-        cudaMemcpy(d_b, matrixb.data(), N * N * sizeof(int), cudaMemcpyHostToDevice);
-
-        // take an average
         for (int i = 0; i < COUNT; i++) {
-            // Start Timing
+            cudaMemset(d_r, 0, n * sizeof(int));
+
             cudaEvent_t start_cuda, stop_cuda;
             cudaEventCreate(&start_cuda);
             cudaEventCreate(&stop_cuda);
             cudaEventRecord(start_cuda);
 
-            // Run the Device code
-            multiply<<<BLOCKS, THREADS>>>(d_a, d_b, d_r, N * N, N);
+            multiply<<<BLOCKS, THREADS>>>(d_a, d_b, d_r, n, N);
 
-            // Stop timing
             cudaEventRecord(stop_cuda);
             cudaEventSynchronize(stop_cuda);
             float ms;
             cudaEventElapsedTime(&ms, start_cuda, stop_cuda);
-
             total_ms += ms;
+            cudaEventDestroy(start_cuda);
+            cudaEventDestroy(stop_cuda);
         }
-        
+
         float avg_ms = total_ms / COUNT;
-        int strides = (N*N) / (BLOCKS * THREADS);
+        float bytes_transferred = n * 4;
+        double bw = (bytes_transferred / (avg_ms * pow(10, 6)));
+        write_to_csv(csv_file, n, avg_ms);
+        std::cout << "Global | N=" << N << "  avg=" << avg_ms
+                  << " ms  bw=" << bw << " GB/s" << std::endl;
 
-        float bytes_transferred = N * N * 4;
-        double bw = (bytes_transferred / (avg_ms * pow(10,6)));
-
-        write_to_csv(csv_file, N*N, avg_ms);
-        std::cout << "Avg duration for " << BLOCKS << " blocks, " << THREADS << " size: " << N << " and equals a bandwidth of " << bw << "GB/s and took " << avg_ms << " ms" << std::endl;
+        cudaFree(d_a);
+        cudaFree(d_b);
+        cudaFree(d_r);
     }
 
-    // #############################################################
-
-    cudaFree(d_a);
-    cudaFree(d_b);
-    cudaFree(d_r);
-
     csv_file.close();
-    
     return 0;
 }
