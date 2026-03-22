@@ -19,7 +19,7 @@ __global__ void reduce_pass(float *a, int n, int stride) {
 
 float* create_array(int N) {
     float *a;
-    cudaMallocHost(&a, N * sizeof(float));   // pinned allocation
+    cudaMallocHost(&a, N * sizeof(float));
     for (int i = 0; i < N; i++)
         a[i] = (float)(std::rand() % 100 + 1) / 100.0f;
     return a;
@@ -33,7 +33,6 @@ void launch_reduction(float *d_a, int N, float *d_result, cudaStream_t stream) {
     while (active > 1) {
         int stride = active / 2;
         int blocks  = (stride + THREADS - 1) / THREADS;
-        // FIX: kernel launched on stream, no DeviceSynchronize between passes
         reduce_pass<OP_TYPE><<<blocks, THREADS, 0, stream>>>(d_a, active, stride);
         active = stride;
     }
@@ -52,11 +51,10 @@ void run_measurements(std::ofstream &csv_file) {
         float avg_time = 0.0f;
         for (int r = 0; r < REPEATS; r++) {
 
-            // --- Allocate per-operation resources ---
             cudaStream_t streams[OPS];
             float *d_arrays[OPS];
             float *h_arrays[OPS];
-            float *d_results[OPS];   // pinned result slots
+            float *d_results[OPS];
 
             for (int op = 0; op < OPS; op++) {
                 cudaStreamCreate(&streams[op]);
@@ -66,12 +64,6 @@ void run_measurements(std::ofstream &csv_file) {
 
             const auto start = std::chrono::steady_clock::now();
 
-            // --- Pipeline: create array[op] on CPU, then fire async GPU work,
-            //     then immediately start creating array[op+1] on CPU.
-            //     This is the overlap the slide asks for. ---
-
-            // Prepare first array before the loop so each iteration can
-            // overlap GPU work from op-1 with CPU prep for op.
             h_arrays[0] = create_array(N);
             cudaMemcpyAsync(d_arrays[0], h_arrays[0], N * sizeof(float),
                             cudaMemcpyHostToDevice, streams[0]);
@@ -92,7 +84,6 @@ void run_measurements(std::ofstream &csv_file) {
                             cudaMemcpyHostToDevice, streams[3]);
             launch_reduction<3>(d_arrays[3], N, d_results[3], streams[3]);
 
-            // FIX: ONE synchronization point at the very end for all streams
             for (int op = 0; op < OPS; op++)
                 cudaStreamSynchronize(streams[op]);
 
