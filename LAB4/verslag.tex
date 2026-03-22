@@ -42,7 +42,8 @@
 	numbers=left,
 	numberstyle=\tiny,
 	frame=single,
-	breaklines=true
+	breaklines=true,
+	tabsize=4
 }
 
 % --- Page style ---
@@ -79,12 +80,12 @@
 
 \section{Context}
 % Describe the problem statement/goal of the lab.
-For simplicity in both part 1 and 2 of this lab exercise we decided to only use square matrices.
+For simplicity in both part 1 and 2 of this lab exercise we decided to use only square matrices.
 
 \subsection{Part 1 - Coalesced memory access}
 The goal of part 1 of this lab is to show the idea of coalesced memory access, we can show this by comparing the copy and transpose array-operation execution times.
 
-Since the copy operation makes threads within warps access more or less the same memory group less delay will occur in comparison with the transpose operation that will make threads within a warp access different memory groups (more noticeable for larger arrays).
+Since the copy operation makes threads within warps access more or less the same memory group, less delay will occur in comparison with the transpose operation, which will make threads within a warp access different memory groups (more noticeable for larger arrays).
 
 A comparison between the operation times on the GPU and CPU is also required for this part of the lab exercise, this for both the copy and the transpose operation.
 
@@ -96,17 +97,17 @@ For part 2 of this lab assignment we had to compare the execution times for the 
 
 You have to add \_\_syncthreads() at two places in code:
 \begin{enumerate}
-	\item after migrating items to shared memory to ensure shared memory is fully populated;
-	\item after processing the data in shared memory, ensure all processes are done before moving the results.
+	\item after migrating items to shared memory, to ensure shared memory is fully populated;
+	\item after processing the data in shared memory, to ensure all processes are done before moving the results.
 \end{enumerate}
 
 \subsection{Question 2: How much time does memory migration take (CPU to GPU global; GPU global to GPU shared)?}
 
 Memory migration times operate on vastly different scales depending on the hardware path:
 \begin{itemize}
-	\item CPU to GPU global: Takes on the order of milliseconds because data must travel off-chip across the slower PCIe bus.
+	\item CPU to GPU global: takes on the order of milliseconds because data must travel off-chip across the slower PCIe bus.
 
-	\item GPU global to GPU shared: Takes on the order of nanoseconds to microseconds since it occurs on-chip with much higher bandwidth and lower latency.
+	\item GPU global to GPU shared: takes on the order of nanoseconds to microseconds since it occurs on-chip with much higher bandwidth and lower latency.
 \end{itemize}
 
 \section{Methodology}
@@ -135,7 +136,7 @@ __global__ void copy(float *a, float *r, int n) {
 
 \end{lstlisting}
 
-The transpose code is slightly more challenging, each thread calculates its row and column position and calculate what cell has to be copied into the resulting matrix according to the formula $index = col * N + row$ with N the dimension of the square matrix.
+The transpose code is slightly more challenging, each thread calculates its row and column position and calculates what cell has to be copied into the resulting matrix according to the formula $index = col * N + row$ with N the dimension of the square matrix.
 
 \begin{lstlisting}[language=CUDA, caption={GPU Transpose Code}, label={lst:gpu-transpose}]
 __global__ void multiply(int *a, int *b, int *r, int n, int N) {
@@ -267,5 +268,86 @@ As size increases, global memory time scales up dramatically due to bandwidth li
 In this lab we have seen the importance of coalesced memory access, as well as the differences between global, shared and constant memory. We have seen that for larger matrix sizes the GPU is much faster than the CPU, this is mostly due to the fact that the GPU can perform many operations in parallel. We also saw that the copy operation is faster than the transpose operation, this is mostly due to coalesced memory access but also because the copy operation is an easier operation than the transpose operation.
 We also created an implementation of matrix multiplication using global, shared and constant memory, we saw that the shared memory implementation was the fastest, this is mostly due to the fact that shared memory is on chip and per block, whereas global memory is off chip and constant memory is off chip and optimised for read-only access.
 \section{Appendix}
-todo : add code 
+
+In listing \ref{lst:measurement-code} we show the code we used for part 1 of this lab exercise, for part 2 of this lab exercise we used similar code with small adjustments in order to adjust for the change in memory type.
+
+\begin{lstlisting}[language=CUDA, caption={CUDA code for constant memory multiplication}, label={lst:measurement-code}]
+int main (void) {
+	float *d_a, *d_r;
+	int N = 2;
+	
+	std::ofstream csv_file("....csv");
+	csv_file << "bytes,ms\n";
+	
+	
+	int MAX_BLOCKS = 5;
+	int BLOCKS = 10;
+	
+	int p = 1;
+	int p_max = 9;
+	
+	int THREADS = 1024;
+	int COUNT = 20;
+	
+	for ( ; p <= p_max; p++) {
+		N = pow(2, p);
+		float total_ms = 0;
+		
+		// Create matrix
+		std::vector<float> matrix;
+		srand((unsigned)time(NULL));
+		
+		for (int i = 0; i < N * N; i++){
+			float randomValue = static_cast<float>(std::rand()) / RAND_MAX * 100; // Generates between 0 and 100
+			randomValue = std::round(randomValue * 100.0f) / 100.0f;
+			matrix.push_back(randomValue);
+		}
+		
+		// Allocate output
+		std::vector<float> res(N * N);
+		
+		// Allocate Device memory
+		cudaMalloc((void**)&d_a, N * N * sizeof(float));
+		cudaMalloc((void**)&d_r, N * N * sizeof(float));
+		
+		cudaMemcpy(d_a, matrix.data(), N * N * sizeof(float), cudaMemcpyHostToDevice);
+		
+		// take an average
+		for (int i = 0; i < COUNT; i++) {
+			// Start Timing
+			cudaEvent_t start_cuda, stop_cuda;
+			cudaEventCreate(&start_cuda);
+			cudaEventCreate(&stop_cuda);
+			cudaEventRecord(start_cuda);
+			
+			// Run the Device code
+			cuda_method<<<BLOCKS, THREADS>>>(d_a, d_r, N * N, N);
+			
+			// Stop timing
+			cudaEventRecord(stop_cuda);
+			cudaEventSynchronize(stop_cuda);
+			float ms;
+			cudaEventElapsedTime(&ms, start_cuda, stop_cuda);
+			
+			total_ms += ms;
+		}
+		
+		float avg_ms = total_ms / COUNT;
+		int strides = (N*N) / (BLOCKS * THREADS);
+		
+		float bytes_transferred = N * N * 4;
+		double bw = (bytes_transferred / (avg_ms * pow(10,6)));
+		
+		write_to_csv(csv_file, bytes_transferred, avg_ms);
+		std::cout << "Avg duration for " << BLOCKS << " blocks, " << THREADS << " size: " << N << " and equals a bandwidth of " << bw << "GB/s and took " << avg_ms << " ms" << std::endl;
+	}
+	
+	
+	cudaFree(d_a);
+	cudaFree(d_r);
+	
+	return 0;
+}
+\end{lstlisting}
+
 \end{document}
