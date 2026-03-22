@@ -49,14 +49,14 @@
 \pagestyle{fancy}
 \fancyhf{}
 
-\fancyhead[L]{\textbf{Labo 4 - Optimization techniques}}
+\fancyhead[L]{\textbf{Labo 4 - Memory management}}
 \fancyfoot[L]{AJ 25–26}
 \fancyfoot[C]{Robin De Vos, Anthony Tacquet}
 \fancyfoot[R]{\thepage}
 \setlength{\headheight}{15pt}
 
 
-\title{Labo 4 - Optimization techniques}
+\title{Labo 4 - Memory management}
 \author{Robin De Vos (MEIECFS)\\ Anthony Tacquet (MEISWE)}
 \date{March 2026}
 
@@ -99,6 +99,18 @@ You have to add \_\_syncthreads() at two places in code:
 	\item After migrating items to shared memory to ensure shared memory is fully populated
 	\item After processing the data in shared memory, ensure all processes are done before moving the results
 \end{itemize}
+
+\subsection{Question 2: How much time does memory migration take (CPU to GPU global; GPU global to
+GPU shared)?}
+Memory migration times operate on vastly different scales depending on the hardware path:
+\begin{itemize}
+	\item CPU to GPU global: Takes on the order of milliseconds because data must travel off-chip across the slower PCIe bus.
+
+	\item GPU global to GPU shared: Takes on the order of nanoseconds to microseconds since it occurs on-chip with much higher bandwidth and lower latency.
+\end{itemize}
+
+\subsection{Question 3: How much time does memory migration take (CPU to GPU global; GPU global to
+GPU shared)?}
 
 
 \section{Methodology}
@@ -247,11 +259,16 @@ As seen in figure \ref{fig:operation-graph} the copy operation is at larger matr
 \end{figure}
 
 \subsection{Part 2 - Global, shared and constant memory}
-Since Shared and Constant memory have a limited size we were only able to take measurements up to matrix sizes of 64 * 64.
 
-Constant memory has comparable speeds as global memory for the smaller matrix sizes, but when our multiplication threads start accessing memory from different memory groups we can see that constant memory gives a worse performance.
+Since Shared memory and Constant memory have a limited size we were only able to take measurements up to matrix sizes of 64 * 64.
 
+\subsubsection{Question 1: How do the execution times of matrix multiplication compare when employing the three different memory types?}
 
+First off we can see in figure \ref{fig:memory-graph} that the constant memory implementation is the slowest, this is a bit odd as it is optimised for read-only access so one would expect it to be faster than global memory.This can possibly be explained because of uncoalesced memory access. It is however logical to be slower than shared memory since shared memory is per block and on chip, whereas constant memory is off chip. 
+
+\subsubsection{Question 2: How do the times scale with input and/or grid size?}
+
+Execution times remain flat for small inputs. As size increases, global memory time scales up dramatically due to bandwidth limits, while constant memory spikes much earlier due to its tiny cache. The shared memory graph incorrectly shows zero, but theoretically should scale like global memory while remaining the fastest.
 
 \begin{figure}[H]
 	\centering
@@ -261,8 +278,8 @@ Constant memory has comparable speeds as global memory for the smaller matrix si
 \end{figure}
 
 \section{Conclusion}
-
+In this lab we have seen the importance of coalesced memory access, as well as the differences between global, shared and constant memory. We have seen that for larger matrix sizes the GPU is much faster than the CPU, this is mostly due to the fact that the GPU can perform many operations in parallel. We also saw that the copy operation is faster than the transpose operation, this is mostly due to coalesced memory access but also because the copy operation is an easier operation than the transpose operation.
+We also created an implementation of matrix multiplication using global, shared and constant memory, we saw that the shared memory implementation was the fastest, this is mostly due to the fact that shared memory is on chip and per block, whereas global memory is off chip and constant memory is off chip and optimised for read-only access.
 \section{Appendix}
-
-
+todo : add code 
 \end{document}
