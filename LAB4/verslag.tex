@@ -247,7 +247,11 @@ As seen in figure \ref{fig:operation-graph} the copy operation is at larger matr
 \end{figure}
 
 \subsection{Part 2 - Global, shared and constant memory}
-Since Shared memory and Constant memory have a limited size we were only able to take measurements up to matrix sizes of 64 * 64.
+Since Shared and Constant memory have a limited size we were only able to take measurements up to matrix sizes of 64 * 64.
+
+Constant memory has comparable speeds as global memory for the smaller matrix sizes, but when our multiplication threads start accessing memory from different memory groups we can see that constant memory gives a worse performance.
+
+
 
 \begin{figure}[H]
 	\centering
