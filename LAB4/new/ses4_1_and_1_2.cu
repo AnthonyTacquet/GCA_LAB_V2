@@ -33,7 +33,7 @@ void write_to_csv(std::ofstream &csv_file, int bytes, float ms) {
 int main (void) {
     int N = 2;
 
-    std::ofstream csv_file("data_ses4_1_2_cpu.csv");
+    std::ofstream csv_file("data_ses4_1_cpu.csv");
     csv_file << "bytes,ms\n";
 
     // #############################################################
@@ -67,8 +67,8 @@ int main (void) {
             const auto start = std::chrono::steady_clock::now();
 
             // Run the Device code
-            // copy(matrix, r, N * N);
-            transpose(matrix, r, N * N, N);
+            copy(matrix, r, N * N);
+            //transpose(matrix, r, N * N, N);
 
             // Stop timing
             const auto end = std::chrono::steady_clock::now();
