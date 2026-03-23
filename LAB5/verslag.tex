@@ -90,7 +90,7 @@ Synchronous means that we prepare the array and execute one of the operations, w
 % Explain how you tackle the problem and how the code works.
 In listing \ref{lst:same-code} we have code that is largely the same for both synchronous and asynchronous operation. In this code we use a non-type template parameter called \texttt{OP\_TYPE}, we use this to avoid writing four separate methods and also avoid each thread from checking the if-else-expression to check which operation should be performed, this if-else-expression gets removed after compilation when using non-type template parameters.
 
-\begin{lstlisting}[language=CUDA, caption={GPU Copy Code}, label={lst:same-code}]
+\begin{lstlisting}[language=CUDA, caption={GPU Template Code}, label={lst:same-code}]
 template <int OP_TYPE>
 __global__ void reduce_pass(float *a, int n, int stride) {
 	int idx = threadIdx.x + blockIdx.x * blockDim.x;
@@ -131,7 +131,7 @@ int main() {
 \subsection{Part 1 - Synchronous operation}
 Shown in listing \ref{lst:sync-code} we use an average of 5 measurements for each iteration, each iteration goes from 1 to 2\textsuperscript{20}. We calculate the amount of blocks and strides and use a constant value of 1024 threads fo each reduction pass. We can clearly see that we use \texttt{cudaDeviceSynchronize()} in the \texttt{run\_reduction()}-method, this shows that we have synchronisation. In the \texttt{measure()}-method we can see that for each measurement we create a new array, allocate and copy it to the device and free it from both the device and the host.
 
-\begin{lstlisting}[language=CUDA, caption={GPU Copy Code}, label={lst:sync-code}]
+\begin{lstlisting}[language=CUDA, caption={GPU Synchronous Code}, label={lst:sync-code}]
 template <int OP_TYPE>
 void run_reduction(float *d_a, int N) {
 	const int THREADS = 1024;
@@ -196,7 +196,7 @@ void run_measurements(std::ofstream &csv_file) {
 \subsection{Part 2 - Asynchronous operation}
 For our Asynchronous operation (code in listing \ref{lst:async-code}) we use also use 1024 threads for each reduction pass and we calculate the strides and blocks in the same manner as in our synchronous operation. Instead of synchronising (waiting until finished) after a reduction pass we continue on the CPU while the GPU continues in the background. We can 'track' the GPU progress using the streams we parse as arguments, eventually when all our operations have started we use a for-loop to synchronise on each stream, meaning that we wait until all streams are done.
 
-\begin{lstlisting}[language=CUDA, caption={GPU Copy Code}, label={lst:async-code}]
+\begin{lstlisting}[language=CUDA, caption={GPU Asynchronous Code}, label={lst:async-code}]
 template <int OP_TYPE>
 void launch_reduction(float *d_a, int N, float *d_result, cudaStream_t stream) {
 	const int THREADS = 1024;
@@ -298,6 +298,6 @@ For larger array sizes both synchronous and asynchronous operation have similar 
 
 \section{Conclusion}
 Understanding how streams work was not easy in the beginning, we also misunderstood the assignment first and we tried to do measurements for each operation separately which was not the assignment for this lab exercise.
-Initially we thought that the asynchronous would be faster than synchronous operation for all array sizes, we did not take into account launch overhead and also the fact that CPU preparation becomes negligible for larger array sizes. That is if we correctly guess that CPU preparation becomes negligible instead of the GPU computation.
+Our results mostly match our intuition, we expected asynchronous would be faster but did not take in to account that the speed-up would become neglidgable for larger array sizes. We  also did not take into account launch overhead. The speed-up being negligible for larger array sizes is something which only holds true as long as CPU preparation time becomes small compared to GPU computation time.
 
 \end{document}
