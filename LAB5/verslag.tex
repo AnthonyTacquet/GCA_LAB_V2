@@ -81,15 +81,14 @@
 
 \section{Context}
 % Describe the problem statement/goal of the lab.
-In this lab we will implement reduction for the following four operations: sum, product, minimum and maximum, these operations will be executed on increasing sizes of arrays. We want to compare the difference in execution times between synchronous and asynchronous operation. 
+In this lab we implement reduction for the following four operations: sum, product, minimum and maximum, these operations are executed on increasing array sizes. We want to compare the difference in execution times between synchronous and asynchronous operation. 
 
-Synchronous means that we prepare the array and execute one of the operations, we do this for all four operations.Asynchronous operation means that we will create the array for the next operation while the current operation is still executing, this way we can hopefully reduce the total execution time.
-
+Synchronous means that we prepare the array and execute one of the operations, we do this for all four operations. Asynchronous operation means that we will create the array (CPU preparation) for the next operation (GPU computation) while the current operation is still running, this way we can hopefully reduce the total execution time.
 
 \section{Methodology}
 \label{sec:methodology}
 % Explain how you tackle the problem and how the code works.
-In listing \ref{lst:same-code} we have code that is largely the same for both synchronous and asynchronous operation. In this code we use an non-type template parameter called \texttt{OP\_TYPE}, we use this to avoid writing four separate methods and also avoid each thread from checking the if-else-expression to check which operation should be performed since this if-else-expression gets removed after compilation.
+In listing \ref{lst:same-code} we have code that is largely the same for both synchronous and asynchronous operation. In this code we use a non-type template parameter called \texttt{OP\_TYPE}, we use this to avoid writing four separate methods and also avoid each thread from checking the if-else-expression to check which operation should be performed, this if-else-expression gets removed after compilation when using non-type template parameters.
 
 \begin{lstlisting}[language=CUDA, caption={GPU Copy Code}, label={lst:same-code}]
 template <int OP_TYPE>
@@ -130,7 +129,7 @@ int main() {
 \end{lstlisting}
 
 \subsection{Part 1 - Synchronous operation}
-Shown in listing \ref{lst:sync-code} we use an average of 5 measurements for each iteration, each iteration goes from 1 to 2\textsuperscript{20}. We calculate the amount of blocks and strides and use a constant value of 1024 threads fo each reduction pass
+Shown in listing \ref{lst:sync-code} we use an average of 5 measurements for each iteration, each iteration goes from 1 to 2\textsuperscript{20}. We calculate the amount of blocks and strides and use a constant value of 1024 threads fo each reduction pass. We can clearly see that we use \texttt{cudaDeviceSynchronize()} in the \texttt{run\_reduction()}-method, this shows that we have synchronisation. In the \texttt{measure()}-method we can see that for each measurement we create a new array, allocate and copy it to the device and free it from both the device and the host.
 
 \begin{lstlisting}[language=CUDA, caption={GPU Copy Code}, label={lst:sync-code}]
 template <int OP_TYPE>
@@ -195,9 +194,9 @@ void run_measurements(std::ofstream &csv_file) {
 
 
 \subsection{Part 2 - Asynchronous operation}
-For our Asynchronous operation we use also use 1024 threads for each reduction pass and we calculate the strides and blocks in the same manner as in our Synchronous operation, instead of synchronising after a reduction pass we continue on the CPU while the GPU continues in the background, we can 'track' the GPU progress using the streams we parse as arguments.
+For our Asynchronous operation (code in listing \ref{lst:async-code}) we use also use 1024 threads for each reduction pass and we calculate the strides and blocks in the same manner as in our synchronous operation. Instead of synchronising (waiting until finished) after a reduction pass we continue on the CPU while the GPU continues in the background. We can 'track' the GPU progress using the streams we parse as arguments, eventually when all our operations have started we use a for-loop to synchronise on each stream, meaning that we wait until all streams are done.
 
-\begin{lstlisting}[language=CUDA, caption={GPU Copy Code}, label={lst:sync-code}]
+\begin{lstlisting}[language=CUDA, caption={GPU Copy Code}, label={lst:async-code}]
 template <int OP_TYPE>
 void launch_reduction(float *d_a, int N, float *d_result, cudaStream_t stream) {
 	const int THREADS = 1024;
@@ -286,9 +285,9 @@ void run_measurements(std::ofstream &csv_file) {
 
 As we can see in figure \ref{fig:sync-async-graph} and just like we expected our Asynchronous operation is faster than our synchronous operation. This speed up is best visible for the smaller/middle sized array sizes where the overlap between CPU array creation and GPU array operation execution matches the best.
 
-There is a strange spike in duration for the initial array sizes where the duration is unexpectedly large, this might be because of something called '\texttt{launch-overhead}'.
+There is a strange spike in duration for the initial array sizes where the duration is unexpectedly large, this might be because of something called '\texttt{launch-overhead}', this effect disappears when we start creating larger arrays.
 
-For larger array sizes both Synchronous and Asynchronous operation have similar execution times, this is probably due to the fact that data transfer and computation times exceed the array creation times (GPU computation >> CPU preparation).
+For larger array sizes both synchronous and asynchronous operation have similar execution times, this is probably due to the fact that data transfer and computation times exceed the array creation times (GPU computation $\gg$ CPU preparation).
 
 \begin{figure}[H]
 	\centering
@@ -298,6 +297,7 @@ For larger array sizes both Synchronous and Asynchronous operation have similar 
 \end{figure}
 
 \section{Conclusion}
-This Lab exercise was quite tricky to get right, since synchronisation is hard to get right and difficult to debug when something goes wrong. 
+Understanding how streams work was not easy in the beginning, we also misunderstood the assignment first and we tried to do measurements for each operation separately which was not the assignment for this lab exercise.
+Initially we thought that the asynchronous would be faster than synchronous operation for all array sizes, we did not take into account launch overhead and also the fact that CPU preparation becomes negligible for larger array sizes. That is if we correctly guess that CPU preparation becomes negligible instead of the GPU computation.
 
 \end{document}
