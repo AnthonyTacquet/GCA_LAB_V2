@@ -305,6 +305,6 @@ For larger array sizes both synchronous and asynchronous operation have similar 
 \section{Conclusion}
 We misunderstood the assignment first, we tried to take measurements for each operation separately which was not the assignment for this lab exercise.
 
-Our results mostly match our intuition, we expected the asynchronous operation to be faster but did not take in to account that the speed-up would become negligible for larger array sizes. We  also did not take into account the so called '\texttt{launch-overhead}'. The speed-up being negligible for larger array sizes is something which only holds true as long as CPU preparation time becomes small compared to GPU computation time.
+Our results mostly match our intuition, we expected the asynchronous operation to be faster but did not take in to account that the speed-up would become negligible for larger array sizes. We  also did not take into account the so called '\texttt{launch-overhead}' and the fact that the speed-up becomes negligible for larger array sizes. This negligible effect is something which only holds true as long as CPU preparation time becomes very small compared to GPU computation time.
 
 \end{document}
