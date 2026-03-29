@@ -7,8 +7,8 @@
 
 using namespace std;
 
-#define length 16
-#define width 16
+#define length 64
+#define width 32
 
 std::vector<tuple<int, int>> offsets;
 std::vector<tuple<int, int>> offsets_top;
@@ -37,7 +37,103 @@ std::vector<std::vector<bool>> useRules(std::vector<std::vector<bool>> current_d
 
     return next_doa;
 }
+
+std::vector<std::vector<uint8_t>> calculateNeighbours(std::vector<std::vector<bool>> current_doa) {
+    int w = current_doa.size();
+    int h = current_doa[0].size();
+
+    std::vector<std::vector<uint8_t>> neighbours(w, std::vector<uint8_t>(h, 0));
+
+    std::vector<std::tuple<int,int>> offsets = {
+        {-1,-1},{-1,0},{-1,1},
+        {0,-1},        {0,1},
+        {1,-1}, {1,0}, {1,1}
+    };
+
+    for (int x = 0; x < w; x++) {
+        for (int y = 0; y < h; y++) {
+            for (auto [ox, oy] : offsets) {
+                int nx = (x + ox + w) % w;
+                int ny = (y + oy + h) % h;
+                neighbours[x][y] += current_doa[nx][ny];
+            }
+        }
+    }
+
+    return neighbours;
+}
+
+void setGlider(std::vector<std::vector<bool>>& current_doa){
+    current_doa[4][4] = true;
+    current_doa[4][5] = true;
+    current_doa[4][3] = true;
+    current_doa[3][5] = true;
+    current_doa[2][4] = true;
+}
+
+void generateRandom(std::vector<std::vector<bool>>& current_doa) {
+    for (int x = 0; x < current_doa.size(); x++) {
+        for (int y = 0; y < current_doa[0].size(); y++) {
+            current_doa[x][y] = rand() % 2;
+        }
+    }
+}
+
+std::vector<std::vector<bool>> initialize() {
+    std::vector<std::vector<bool>> current_doa(width, std::vector<bool>(length));
+
+    
+    generateRandom(current_doa);
+
+    return current_doa;
+}
+
+void print(std::vector<std::vector<bool>> current_doa) {
+    // std::cout << "\033[H"; // Clear and move cursor
+    std::cout << "\033[2J\033[H";
+
+    for (int x = 0; x < current_doa.size(); x++) {
+        for (int y = 0; y < current_doa[0].size(); y++) {
+            std::cout << (current_doa[x][y] ? "x" : " ") << " ";
+        }
+        std::cout << "" << std::endl;
+    }
+
+    this_thread::sleep_for(chrono::milliseconds(150));
+}
+
+
+int main() {
+    std::vector<std::vector<bool>> current_doa = initialize();
+
+    while (true) {
+        std::vector<std::vector<uint8_t>> neighbours = calculateNeighbours(current_doa);
+        std::vector<std::vector<bool>> next_doa = useRules(current_doa, neighbours);
+        print(current_doa);
+
+        current_doa = next_doa;
+    }
+
+    return 0;
+}
+
+
+
+
 /* 
+
+
+void print(std::vector<std::vector<bool>> current_doa) {
+    for (int x = 0; x < current_doa.size(); x++) {
+        for (int y = 0; y < current_doa[0].size(); y++) {
+            std::cout << (current_doa[x][y] ? "x" : " ") << " ";
+        }
+        std::cout << "" << std::endl;
+    }
+
+    this_thread::sleep_for(chrono::milliseconds(100));
+}
+
 std::vector<std::vector<uint8_t>> calculateEdgeNeighbours(std::vector<std::vector<bool>> current_doa, std::vector<std::vector<uint8_t>> neighbours) {
     int w = current_doa.size();
     int h = current_doa[0].size();
@@ -142,42 +238,7 @@ std::vector<std::vector<uint8_t>> calculateNeighbours(std::vector<std::vector<bo
     neighbours = calculateCenterNeighbours(current_doa, neighbours);
 
     return neighbours;
-} */
-
-std::vector<std::vector<uint8_t>> calculateNeighbours(std::vector<std::vector<bool>> current_doa) {
-    int w = current_doa.size();
-    int h = current_doa[0].size();
-
-    std::vector<std::vector<uint8_t>> neighbours(w, std::vector<uint8_t>(h, 0));
-
-    std::vector<std::tuple<int,int>> offsets = {
-        {-1,-1},{-1,0},{-1,1},
-        {0,-1},        {0,1},
-        {1,-1}, {1,0}, {1,1}
-    };
-
-    for (int x = 0; x < w; x++) {
-        for (int y = 0; y < h; y++) {
-            for (auto [ox, oy] : offsets) {
-                int nx = (x + ox + w) % w;
-                int ny = (y + oy + h) % h;
-                neighbours[x][y] += current_doa[nx][ny];
-            }
-        }
-    }
-
-    return neighbours;
-}
-
-std::vector<std::vector<bool>> initialize() {
-    std::vector<std::vector<bool>> current_doa(width, std::vector<bool>(length));
-
-    current_doa[4][4] = true;
-    current_doa[4][5] = true;
-    current_doa[4][3] = true;
-    current_doa[3][5] = true;
-    current_doa[2][4] = true;
-
+} 
 
     // Center offset
     offsets.push_back(make_tuple(0, 1));
@@ -234,33 +295,7 @@ std::vector<std::vector<bool>> initialize() {
 
     offsets_right.push_back(make_tuple(-(current_doa.size() - 1), 1));
     offsets_right.push_back(make_tuple(-(current_doa.size() - 1), 0));
-    offsets_right.push_back(make_tuple(-(current_doa.size() - 1), -1));
-
-    return current_doa;
-}
-
-void print(std::vector<std::vector<bool>> current_doa) {
-    for (int x = 0; x < current_doa.size(); x++) {
-        for (int y = 0; y < current_doa[0].size(); y++) {
-            std::cout << (current_doa[x][y] ? "x" : " ") << " ";
-        }
-        std::cout << "" << std::endl;
-    }
-
-    this_thread::sleep_for(chrono::milliseconds(100));
-}
-
-
-int main() {
-    std::vector<std::vector<bool>> current_doa = initialize();
-
-    while (true) {
-        std::vector<std::vector<uint8_t>> neighbours = calculateNeighbours(current_doa);
-        std::vector<std::vector<bool>> next_doa = useRules(current_doa, neighbours);
-        print(current_doa);
-
-        current_doa = next_doa;
-    }
-
-    return 0;
-}
+    offsets_right.push_back(make_tuple(-(current_doa.size() - 1), -1)); 
+    
+    
+*/
