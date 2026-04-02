@@ -5,17 +5,24 @@
 #include <chrono>
 #include <thread>
 
+#include <SDL2/SDL.h>
+#include <SDL2/SDL_timer.h>
+
 using namespace std;
 
-#define length 64
-#define width 32
+#define length 1024
+#define width 1024
 
+#define window_x 1024
+#define window_y 1024
+
+/* 
 std::vector<tuple<int, int>> offsets;
 std::vector<tuple<int, int>> offsets_top;
 std::vector<tuple<int, int>> offsets_bottom;
 std::vector<tuple<int, int>> offsets_left;
 std::vector<tuple<int, int>> offsets_right;
-
+ */
 std::vector<std::vector<bool>> useRules(std::vector<std::vector<bool>> current_doa, std::vector<std::vector<uint8_t>> neighbours) {
     std::vector<std::vector<bool>> next_doa(width, std::vector<bool>(length));
 
@@ -104,15 +111,70 @@ void print(std::vector<std::vector<bool>> current_doa) {
 
 
 int main() {
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+        printf("error initializing SDL: %s\n", SDL_GetError());
+        return 1;
+    }
+
+    SDL_Window* win = SDL_CreateWindow("GAME",
+                                       SDL_WINDOWPOS_CENTERED,
+                                       SDL_WINDOWPOS_CENTERED,
+                                       window_x, window_y,
+                                       SDL_WINDOW_SHOWN);
+
+    SDL_Renderer* renderer = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);
+
+    bool running = true;
+    SDL_Event event;
+
+
     std::vector<std::vector<bool>> current_doa = initialize();
 
-    while (true) {
+    while (running) {
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_QUIT) {
+                running = false;
+            }
+        }
+
         std::vector<std::vector<uint8_t>> neighbours = calculateNeighbours(current_doa);
         std::vector<std::vector<bool>> next_doa = useRules(current_doa, neighbours);
-        print(current_doa);
+        //print(current_doa);
+
+        //SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+        //SDL_RenderClear(renderer);
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+
+        SDL_RenderClear(renderer);
+        SDL_SetRenderDrawColor(renderer, 0, 255, 0, 255);
+
+        int cell_x = window_x / width;
+        int cell_y = window_y / length;
+
+        for (int x = 0; x < width; x++) {
+            for (int y = 0; y < length; y++) {
+                if (current_doa[x][y]) {
+                    SDL_Rect rectangle;
+                    rectangle.w = cell_x;
+                    rectangle.h = cell_y;
+                    rectangle.x = x * cell_x;
+                    rectangle.y = y * cell_y;
+                    SDL_RenderFillRect(renderer, &rectangle);
+                }
+            }
+        }
+
+
+        SDL_RenderPresent(renderer);
 
         current_doa = next_doa;
+
+        //SDL_Delay(100);
     }
+
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(win);
+    SDL_Quit();
 
     return 0;
 }
