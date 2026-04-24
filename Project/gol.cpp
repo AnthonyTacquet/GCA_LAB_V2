@@ -5,13 +5,15 @@
 #include <chrono>
 #include <thread>
 
+// g++ gol.cpp -o gol -lSDL2
+
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_timer.h>
 
 using namespace std;
 
-#define length 1024
-#define width 1024
+#define length 64
+#define width 64
 
 #define window_x 1024
 #define window_y 1024
@@ -89,11 +91,18 @@ void generateRandom(std::vector<std::vector<bool>>& current_doa) {
 std::vector<std::vector<bool>> initialize() {
     std::vector<std::vector<bool>> current_doa(width, std::vector<bool>(length));
 
+    return current_doa;
+}
+
+
+std::vector<std::vector<bool>> random_pattern() {
+    std::vector<std::vector<bool>> current_doa(width, std::vector<bool>(length));
     
     generateRandom(current_doa);
 
     return current_doa;
 }
+
 
 void print(std::vector<std::vector<bool>> current_doa) {
     // std::cout << "\033[H"; // Clear and move cursor
@@ -125,6 +134,8 @@ int main() {
     SDL_Renderer* renderer = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);
 
     bool running = true;
+    bool pause = true;
+
     SDL_Event event;
 
 
@@ -134,15 +145,48 @@ int main() {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_QUIT) {
                 running = false;
+            } else if (event.type == SDL_MOUSEBUTTONDOWN) {
+                float mouseX = event.button.x;
+                float mouseY = event.button.y;
+
+                int x = (int) ((width / (float) window_x) * mouseX);
+                int y = (int) ((length / (float) window_y) * mouseY);
+
+                //std::cout << x << ":" << y << std::endl;
+                //std::cout << mouseX << ":" << mouseY << std::endl;
+
+                //setGlider(current_doa);
+
+                if (event.button.button == SDL_BUTTON_LEFT) {
+                    current_doa[x][y] = 1;
+                } else if (event.button.button == SDL_BUTTON_RIGHT) {
+                    current_doa[x][y] = 0;
+                }
+            } else if (event.type == SDL_KEYDOWN) {
+                if (event.key.keysym.scancode == SDL_SCANCODE_SPACE) {
+                    pause = !pause;
+                }
+                else if (event.key.keysym.scancode == SDL_SCANCODE_C) {
+                    current_doa = initialize();
+                }
+                else if (event.key.keysym.scancode == SDL_SCANCODE_R) {
+                    current_doa = random_pattern();
+                }
+            } else if (event.type == SDL_MOUSEMOTION) {
+                float mouseX = event.motion.x;
+                float mouseY = event.motion.y;
+
+                int x = (int) ((width / (float) window_x) * mouseX);
+                int y = (int) ((length / (float) window_y) * mouseY);
+
+                if (event.motion.state & SDL_BUTTON_LMASK) {
+                    current_doa[x][y] = 1;
+                } else if (event.motion.state & SDL_BUTTON_RMASK) {
+                    current_doa[x][y] = 0;
+                }
             }
         }
 
-        std::vector<std::vector<uint8_t>> neighbours = calculateNeighbours(current_doa);
-        std::vector<std::vector<bool>> next_doa = useRules(current_doa, neighbours);
-        //print(current_doa);
-
-        //SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-        //SDL_RenderClear(renderer);
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 
         SDL_RenderClear(renderer);
@@ -167,7 +211,13 @@ int main() {
 
         SDL_RenderPresent(renderer);
 
-        current_doa = next_doa;
+        if (!pause) {
+            std::vector<std::vector<uint8_t>> neighbours = calculateNeighbours(current_doa);
+            std::vector<std::vector<bool>> next_doa = useRules(current_doa, neighbours);
+            
+
+            current_doa = next_doa;
+        }
 
         //SDL_Delay(100);
     }
