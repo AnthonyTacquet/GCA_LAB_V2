@@ -123,9 +123,9 @@ int main() {
         }
     }
 
-    int *d_current_doa, *d_next_doa;
+    u_int32_t *d_current_doa, *d_next_doa;
     uint8_t *d_neighbours;
-    int *d_offsets;
+    u_int32_t *d_offsets;
 
     cudaMalloc((void**)&d_current_doa, length * width * sizeof(u_int32_t));
     cudaMalloc((void**)&d_next_doa, length * width * sizeof(u_int32_t));
