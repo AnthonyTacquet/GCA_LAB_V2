@@ -1,0 +1,95 @@
+\documentclass[a4paper,12pt]{article}
+
+% --- Packages ---
+\usepackage[british]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{fancyhdr}
+\usepackage{booktabs}
+\usepackage{csquotes}
+\usepackage{cleveref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{parskip}
+\usepackage{geometry}
+\usepackage{lmodern}
+\usepackage{pdflscape}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{shapes, arrows.meta, positioning, calc, fit, backgrounds}
+\usepackage{circuitikz}
+
+\linespread{1.2}
+\setlength{\parindent}{0pt}
+\geometry{margin=2.5cm}
+
+% Define CUDA language (optional, based on C++)
+\lstdefinelanguage{CUDA}{
+	language=C++,
+	morekeywords={__global__, __device__, __host__}
+}
+
+\lstset{
+	language=CUDA,
+	basicstyle=\ttfamily\small,
+	keywordstyle=\color{blue}\bfseries,
+	commentstyle=\color{green!50!black},
+	stringstyle=\color{red},
+	numbers=left,
+	numberstyle=\tiny,
+	frame=single,
+	breaklines=true,
+	tabsize=4
+}
+
+
+% --- Page style ---
+\pagestyle{fancy}
+\fancyhf{}
+
+\fancyhead[L]{\textbf{Project - Game Of Life}}
+\fancyfoot[L]{AJ 25–26}
+\fancyfoot[C]{Robin De Vos, Anthony Tacquet}
+\fancyfoot[R]{\thepage}
+\setlength{\headheight}{15pt}
+
+
+\title{Project - Game Of Life}
+\author{Robin De Vos (MEIECFS)\\ Anthony Tacquet (MEISWE)}
+\date{May 2026}
+
+
+
+\begin{document}
+
+% --- Title page (no headers/footers) ---
+\begin{titlepage}
+	\maketitle
+	
+	\begin{center}
+		\includegraphics[width=3cm]{images/Sedesucl.jpg}
+	\end{center}
+	
+	\thispagestyle{empty}
+\end{titlepage}
+
+\newpage
+
+\section{Context}
+% Describe the problem statement/goal of the lab.
+
+\section{Methodology}
+
+
+\section{Bonus features}
+
+\section{Observations/results}
+
+
+\section{Conclusion}
+
+\end{document}
