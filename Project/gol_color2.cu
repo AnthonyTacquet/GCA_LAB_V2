@@ -63,8 +63,8 @@ __global__ void calculateNeighbours(u_int32_t *current_doa, u_int32_t *neighbour
     if (idx >= length * width) return;
 
 
-    int x = idx % length;
-    int y = idx / length;
+    int x = idx % width;
+    int y = idx / width;
 
     u_int32_t avg_R = 0;
     u_int32_t avg_G = 0;
@@ -78,14 +78,14 @@ __global__ void calculateNeighbours(u_int32_t *current_doa, u_int32_t *neighbour
         int ox = offsets[i];
         int oy = offsets[i + 1];
 
-        int nx = (x + ox + length) % length;
-        int ny = (y + oy + width) % width;
+        int nx = (x + ox + width) % width;
+        int ny = (y + oy + length) % length;
 
-        if (current_doa[nx + ny * length] > 0) { 
+        if (current_doa[nx + ny * width] > 0) { 
             neighbours[idx] += 1;
-            avg_R += (current_doa[nx + ny * length] & MASK_R) >> 24;
-            avg_G += (current_doa[nx + ny * length] & MASK_G) >> 16;
-            avg_B += (current_doa[nx + ny * length] & MASK_B) >> 8;
+            avg_R += (current_doa[nx + ny * width] & MASK_R) >> 24;
+            avg_G += (current_doa[nx + ny * width] & MASK_G) >> 16;
+            avg_B += (current_doa[nx + ny * width] & MASK_B) >> 8;
         }
     }
 
@@ -116,11 +116,11 @@ __global__ void calculateNeighbours(u_int32_t *current_doa, u_int32_t *neighbour
 #define DEFAULT_COLOR ((u_int32_t)((0 << 24) | (255 << 16) | (0 << 8)))
 
 void setGlider(std::vector<u_int32_t>& current_doa){
-    current_doa[4 + 4 * length] = DEFAULT_COLOR;
-    current_doa[4 + 5 * length] = DEFAULT_COLOR;
-    current_doa[4 + 3 * length] = DEFAULT_COLOR;
-    current_doa[3 + 5 * length] = DEFAULT_COLOR;
-    current_doa[2 + 4 * length] = DEFAULT_COLOR;
+    current_doa[4 + 4 * width] = DEFAULT_COLOR;
+    current_doa[4 + 5 * width] = DEFAULT_COLOR;
+    current_doa[4 + 3 * width] = DEFAULT_COLOR;
+    current_doa[3 + 5 * width] = DEFAULT_COLOR;
+    current_doa[2 + 4 * width] = DEFAULT_COLOR;
 }
 
 void generateRandom(std::vector<u_int32_t>& current_doa) {
@@ -266,7 +266,7 @@ int main() {
 
     if ((length * width) > 1024) {
         threads = 1024;
-        blocks = (length * width) / 1024 + 1;
+        blocks = (length * width + 1023) / 1024;
     }
 
     init_rng<<<blocks, threads>>>(d_states, 1234UL);
@@ -286,7 +286,7 @@ int main() {
                 //std::cout << mouseX << ":" << mouseY << std::endl;
 
                 //setGlider(current_doa);
-                int i = x + y * length;
+                int i = x + y * width;
 
                 if (event.button.button == SDL_BUTTON_LEFT) {
                     current_doa[i] = DEFAULT_COLOR;
@@ -312,7 +312,7 @@ int main() {
                 int x = (int) ((width / (float) window_x) * mouseX);
                 int y = (int) ((length / (float) window_y) * mouseY);
 
-                int i = x + y * length;
+                int i = x + y * width;
 
                 if (event.motion.state & SDL_BUTTON_LMASK) {
                     current_doa[i] = DEFAULT_COLOR;
@@ -331,12 +331,12 @@ int main() {
 
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < length; y++) {
-                if (current_doa[x + y * length]) {
-                    u_int32_t pixel = current_doa[x + y * length];
+                if (current_doa[x + y * width]) {
+                    u_int32_t pixel = current_doa[x + y * width];
 
-                    u_int8_t R = (current_doa[x + y * length] & MASK_R) >> 24;
-                    u_int8_t G = (current_doa[x + y * length] & MASK_G) >> 16;
-                    u_int8_t B = (current_doa[x + y * length] & MASK_B) >> 8;
+                    u_int8_t R = (pixel & MASK_R) >> 24;
+                    u_int8_t G = (pixel & MASK_G) >> 16;
+                    u_int8_t B = (pixel & MASK_B) >> 8;
 
                     SDL_SetRenderDrawColor(renderer, R, G, B, 255);
 
@@ -362,7 +362,7 @@ int main() {
             if ((length * width) <= 1024) {
                 calculateNeighbours<<<1, (width * length)>>>(d_current_doa, d_neighbours, d_offsets, d_states);
             } else {
-                calculateNeighbours<<<(length * width) / 1024 + 1, 1024>>>(d_current_doa, d_neighbours, d_offsets, d_states);
+                calculateNeighbours<<<blocks, 1024>>>(d_current_doa, d_neighbours, d_offsets, d_states);
             }
 
             cudaDeviceSynchronize();
@@ -370,16 +370,16 @@ int main() {
             if ((length * width) <= 1024) {
                 useRules<<<1, (width * length)>>>(d_current_doa, d_neighbours, d_next_doa);
             } else {
-                useRules<<<(length * width) / 1024 + 1, 1024>>>(d_current_doa, d_neighbours, d_next_doa);
+                useRules<<<blocks, 1024>>>(d_current_doa, d_neighbours, d_next_doa);
             }
 
             cudaDeviceSynchronize();
 
             cudaMemcpy(next_doa.data(), d_next_doa, length * width * sizeof(u_int32_t), cudaMemcpyDeviceToHost);
 
-            //print(current_doa);
-
             current_doa = next_doa;
+
+            //this_thread::sleep_for(chrono::milliseconds(500));
         }
     }
 

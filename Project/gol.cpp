@@ -13,8 +13,8 @@
 
 using namespace std;
 
-#define length 1080
-#define width 1920
+#define length 108
+#define width 192
 
 #define window_x 1920
 #define window_y 1080
