@@ -4,6 +4,7 @@
 \usepackage[british]{babel}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
+\usepackage{csquotes}
 \usepackage{graphicx}
 \usepackage{float}
 \usepackage{fancyhdr}
@@ -58,7 +59,7 @@
 \setlength{\headheight}{15pt}
 
 
-\title{Project - Game Of Life}
+\title{Project - Game of Life}
 \author{Robin De Vos (MEIECFS)\\ Anthony Tacquet (MEISWE)}
 \date{May 2026}
 
@@ -81,11 +82,26 @@
 
 \section{Context}
 % Describe the problem statement/goal of the lab.
+We decided to make Conway's Game of Life as the goals of this project. Everything in this game occurs in a single world, which is a two dimensional area. Each pixel in this world represents \enquote*{life} or \enquote*{death}. This world knows time and according to some rules (which we will explain later) a tile can stay alive, die, resurrect or stay dead.
+
+In general what happens is, for each tile we calculate the amount of neighbours this tile has (0-8), and then we apply the rules based on how many neighbours this tile has. We keep doing this until we quit the game, each such iteration we call a \enquote*{lifecycle}.
+
+\subsection{The Rules of The Game}
+We have four rules that decide the \enquote*{fate} of a tile:
+\begin{enumerate}
+	\item If a tile has \textbf{less} than 2 neighbours, the tile we are observing will die in the next lifecycle due to underpopulation
+	\item If a tile has \textbf{more} than 3 neighbours, the tile will also die in the next lifecycle but now due to overpopulation
+	\item If a tile has exactly 3 neighbours our tile (if in the current lifecycle alive) will stay alive or it will (if in the current lifecycle dead) resurrect (become alive)
+	\item The last possibility, a tile has exactly 2 neighbours it will maintain its current state in the next lifecycle (so if currently dead, stay dead, if currently alive, stay alive)
+\end{enumerate}
+
+Based on these rules we check each and every tile in our world and calculate their neighbours for the next lifecycle.
 
 \section{Methodology}
 
 
 \section{Bonus features}
+Jajaja nen bonus enal
 
 \section{Observations/results}
 
