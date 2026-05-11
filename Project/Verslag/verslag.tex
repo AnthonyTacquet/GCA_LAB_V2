@@ -98,17 +98,20 @@ We have four rules that decide the \enquote*{fate} of a tile:
 Based on these rules we check each and every tile in our world and calculate their neighbours for the next lifecycle.
 
 \section{Methodology}
+\textbf{What are the steps our code goes through?}
 
+Explain the structure of our code
 
-Talk about the random feature
+Talk about how the GPU and the CPU were programmed, is CPU programmed using flat list or two dim list (and are the measurement also flat list or two dim list)
+
+\textbf{How can we draw anything onto our world?}
+
+Talk about the random generation feature
 
 Talk about the drawing feature
 
 Talk about the clear feature
 
-Explain the structure of our code
-
-Talk about how the GPU and the CPU were programmed
 
 \section{Bonus features}
 We decided to implement some extra features to make the project a bit more interesting. We added a colour and an image feature.
@@ -133,13 +136,37 @@ We wanted to keep our code as fast as possible so we used a clever way to store 
 \subsection{Image feature}
 This featured seemed interesting at first, but in hindsight the result was not what we expected it to be. We simply used the .ppm image of a previous lab assignment and used its array of colour values in our current project.
 
-What we observed when loading the image in is obvious when you think about it, but we did not really think about it very thoroughly. Since all entities die due to overpopulation except those at the edges of our image we get this weird \enquote{glitch-like} effect that propagates infinity.
+What we observed when loading the image in is obvious when you think about it, but we did not really think about it very thoroughly. Since all entities die due to overpopulation, but new entities are resurrected at the edges because they all have 3 neighbours. 
+
+In the following lifecycle we have two lines of entities (left and right of where the image used to be), on both sides of each line a series of new entities is resurrect (3 neighbours) this results in a thicker line of 3 entities wide. In the following lifecycle the two original lines die, again due to overpopulation and we end up with 4 lines now. 
+
+This process keeps repeating and we get this \enquote{glitch-like} effect.
 
 <image of the propagation>
 
 \section{Observations/results}
+As is clear from table \ref{tab:gpu-cpu-comparison} the GPU is clearly dominant in the calculation of the neighbours and the status of each entity. Even for the smaller matrix sizes we would have expected the CPU to be dominant but nonetheless our GPU code performed better. This might be due to our poor programming or just because it deemed to be so.
 
-Talk about the speed difference between both CPU and GPU
+\begin{table}[htbp]
+	\caption{GPU vs CPU performance comparison}
+	\label{tab:gpu-cpu-comparison}
+	\vspace{0.5em}
+	\centering
+	\small 
+	\begin{tabular}{@{}llcccccc@{}} % Fixed to 5 columns
+		\toprule
+		\textbf{Model/Dimension} & \textbf{10} & \textbf{100} & \textbf{250} & \textbf{500} & \textbf{1000} & \textbf{2500} & \textbf{5000} \\ \midrule
+		\textbf{GPU} & 0.007979 & 0.220551 & 0.120883 & 0.256701 & 0.822701 & 5.03831 & 20.2473 \\ \midrule
+		\textbf{CPU} & 0.033511 & 2.11182 & 12.305 & 48.8585 & 194.178 & - & - \\ \bottomrule
+	\end{tabular}
+	\begin{flushleft}
+		\footnotesize The \enquote*{-} means that we did not perform this measurement, because it was taking up a lot of time.
+		
+		\footnotesize The top row represents the dimension of the matrix, for example 10 means that our world has a dimension of 10x10.
+		
+		\footnotesize The measurements are expressed in milliseconds
+	\end{flushleft}
+\end{table}
 
 <image of the graph>
 
