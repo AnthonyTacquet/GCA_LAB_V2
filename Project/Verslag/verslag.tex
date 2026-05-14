@@ -84,34 +84,48 @@
 % Describe the problem statement/goal of the lab.
 We decided to make Conway's Game of Life as the goals of this project. Everything in this game occurs in a single world, which is a two dimensional area. Each pixel in this world represents \enquote*{life} or \enquote*{death}. This world knows time and according to some rules (which we will explain later) a tile/entity can stay alive, die, resurrect or stay dead.
 
-In general what happens is, for each tile we calculate the amount of neighbours this tile has (0-8), and then we apply the rules based on how many neighbours this tile has. We keep doing this until we quit the game, each such iteration we call a \enquote*{lifecycle}.
+In general what happens is, for each tile we calculate the amount of neighbours this tile has (0-8), and then we apply the rules based on how many neighbours this tile has. We keep doing this until we quit the game, each such iteration we call a \enquote*{life cycle}.
 
 \subsection{The Rules of The Game}
 We have four rules that decide the \enquote*{fate} of a tile:
 \begin{enumerate}
-	\item If a tile has \textbf{less} than 2 neighbours, the tile we are observing will die in the next lifecycle due to underpopulation
-	\item If a tile has \textbf{more} than 3 neighbours, the tile will also die in the next lifecycle but now due to overpopulation
-	\item If a tile has exactly 3 neighbours our tile (if in the current lifecycle alive) will stay alive or it will (if in the current lifecycle dead) resurrect (become alive)
-	\item The last possibility, a tile has exactly 2 neighbours it will maintain its current state in the next lifecycle (so if currently dead, stay dead, if currently alive, stay alive)
+	\item If a tile has \textbf{less} than 2 neighbours, the tile we are observing will die in the next life cycle due to under population
+	\item If a tile has \textbf{more} than 3 neighbours, the tile will also die in the next life cycle but now due to overpopulation
+	\item If a tile has exactly 3 neighbours our tile (if in the current life cycle alive) will stay alive or it will (if in the current life cycle dead) resurrect (become alive)
+	\item The last possibility, a tile has exactly 2 neighbours it will maintain its current state in the next life cycle (so if currently dead, stay dead, if currently alive, stay alive)
 \end{enumerate}
 
-Based on these rules we check each and every tile in our world and calculate their neighbours for the next lifecycle.
+Based on these rules we check each and every tile in our world and calculate their neighbours for the next life cycle.
 
 \section{Methodology}
 \textbf{What are the steps our code goes through?}
 
 Explain the structure of our code
 
+\subsection{GPU kernels}
+\subsubsection{init rng}
+This is a basic kernel we have to use to initialize states to make our random number generation work using the Curand library.
+\subsubsection{useRules}
+This kernel applies the rules. we have if statements for each case. Where we have to make a new cell alive we take the average colour that resides in the neighbours array. 
+
+\subsubsection{calculateNeighbours}
+In this Kernel we first loop through all the neighbouring pixels and count the neighbour whilst also taking the sum of their colour values. We then take the averages of these values based on the counted neighbours and store them as 32bit unsigned integers in the neighbours array.
+
+
 Talk about how the GPU and the CPU were programmed, is CPU programmed using flat list or two dim list (and are the measurement also flat list or two dim list)
 
 \textbf{How can we draw anything onto our world?}
 
-Talk about the random generation feature
 
-Talk about the drawing feature
 
-Talk about the clear feature
+\subsection{generateRandom}
+ Beside our GPU kernels the program also has some cpu sides function that have to do with initial conditions of the world. One of these is the generateRandom function which generates a random noise pattern of both alive pixels and dead ones. it also makes the alive pixels have a random colour. This function can be called at run time with the key bind R.
 
+\subsection{Drawing}
+We also implemented the option to draw onto the field to make this 0 player game somewhat intractable. The drawing currently doesn't have randomised colours it uses a fixed shade of green. To have your drawing not disappear instantly we also implemented a pause button which is bound to Space.
+
+\subsection{Clear}
+Another important feature is the option to clear the screen which can also be done using the C key.
 
 \section{Bonus features}
 We decided to implement some extra features to make the project a bit more interesting. We added a colour and an image feature.
@@ -127,11 +141,17 @@ When we tested this feature as is, our colours became \enquote{dull}, this was d
 
 \textbf{How do we store colour information for our entities?}
 
-We wanted to keep our code as fast as possible so we used a clever way to store the colour values for each entity in an efficient way. 
+We wanted to keep our code as fast as possible so we used a clever way to store the colour values for each entity in an efficient way. We use 32 unsigned integers to store date for each pixel.We store the data such that the first 8 bits contain the value for red, the next 8 pixels contain green and then blue. In the 8 LSB we store the amount of neighbours.
 
-<image of how we store the colour values>
 
-\dots
+\begin{figure}
+	\centering
+	\includegraphics[width=0.7\linewidth]{images/32bituint}
+	\caption{}
+	\label{fig:32bituint}
+\end{figure}
+
+
 
 \subsection{Image feature}
 This featured seemed interesting at first, but in hindsight the result was not what we expected it to be. We simply used the .ppm image of a previous lab assignment and used its array of colour values in our current project.
@@ -169,6 +189,13 @@ As is clear from table \ref{tab:gpu-cpu-comparison} the GPU is clearly dominant 
 \end{table}
 
 <image of the graph>
+\begin{figure}
+	\centering
+	\includegraphics[width=0.7\linewidth]{images/Comparision}
+	\caption{}
+	\label{fig:comparison GPU vs CPU}
+\end{figure}
+
 
 \section{Conclusion}
 
