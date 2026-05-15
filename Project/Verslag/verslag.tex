@@ -114,7 +114,7 @@ In this Kernel we first loop through all the neighbouring pixels and count the n
 
 Talk about how the GPU and the CPU were programmed, is CPU programmed using flat list or two dim list (and are the measurement also flat list or two dim list)
 
-\textbf{How can we draw anything onto our world?}
+%\textbf{How can we draw anything onto our world?}
 
 
 
@@ -184,11 +184,12 @@ As is clear from table \ref{tab:gpu-cpu-comparison} the GPU is clearly dominant 
 		
 		\footnotesize The top row represents the dimension of the matrix, for example 10 means that our world has a dimension of 10x10.
 		
-		\footnotesize The measurements are expressed in milliseconds
+		\footnotesize The measurements are expressed in milliseconds% moet dit niet seconds zijn ?
+		
 	\end{flushleft}
 \end{table}
 
-<image of the graph>
+%<image of the graph>
 \begin{figure}
 	\centering
 	\includegraphics[width=0.7\linewidth]{images/Comparision}
@@ -199,8 +200,18 @@ As is clear from table \ref{tab:gpu-cpu-comparison} the GPU is clearly dominant 
 
 \section{Conclusion}
 
-What we learned
+%What we learned
+We can conclude that the CPU Code clearly struggles to keep up with the GPU implementation which is to be expected. it can however keep up fairly well for sizes up to and including 100x100. Considering this implementation is relatively simple when compared to the GPU implementation. All things considered the GPU implementation itself is not that complex either. 
+%Possible performance improvements we did not implement
+\subsection{Improvements}
+Our current rendering is very inefficient. We currently draw our cell by having a rectangle being draw for each living cell. A more efficient way of tackling this issue would be to create textures of the livings cells and render this once each frame in stead of drawing up to our 25 million rectangles. 
 
-Possible performance improvements we did not implement
+Another useful feature would be to have a zoom function since we need large world sizes to have sufficient load but at these large sizes it can be hard to verify if the rules are being applied correctly.
+
+Another optimisation we could implement has to do with colour calculation. The current kernel always calculates the colour of each pixel even if that pixel is dead and will remain to be dead. 
+
+We also found that modulo operation is slow on GPU and a possible solution for this could be using branch wrapping.
+
+Last improvements are minor improvements to do with the image function. First improvement would be to make the image size flexible as this is currently hardcoded. A second improvement would be to use a more common format beside the .ppm which it currently uses. Lastly would be to implement a way to make it so the black or darker pixels of an image don't get imported as living cells with a black colour but instead as dead cells to make the whole image function more impactful.
 
 \end{document}
