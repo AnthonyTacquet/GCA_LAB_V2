@@ -84,66 +84,60 @@
 % Describe the problem statement/goal of the lab.
 We decided to make Conway's Game of Life as the goals of this project. Everything in this game occurs in a single world, which is a two dimensional area. Each pixel in this world represents \enquote*{life} or \enquote*{death}. This world knows time and according to some rules (which we will explain later) a tile/entity can stay alive, die, resurrect or stay dead.
 
-In general what happens is, for each tile we calculate the amount of neighbours this tile has (0-8), and then we apply some rules based on how many neighbours this tile has. We keep doing this until we quit the game, each such iteration we call a \enquote*{life cycle}.
+In general what happens is, for each tile we calculate the amount of neighbours this tile has (between 0 and 8), and then we apply some rules based on how many neighbours this tile has. We keep doing this until we quit the game, each such iteration we call a \enquote*{life cycle}.
 
 \subsection{The Rules of The Game}
 We have four rules that decide the \enquote*{fate} of a tile:
 \begin{enumerate}
-	\item If a tile has \textbf{less} than 2 neighbours, the tile we are observing will die in the next life cycle due to under population
-	\item If a tile has \textbf{more} than 3 neighbours, the tile will also die in the next life cycle but now due to overpopulation
-	\item If a tile has exactly 3 neighbours our tile (if in the current life cycle alive) will stay alive or it will (if in the current life cycle dead) resurrect (become alive)
-	\item The last possibility, a tile has exactly 2 neighbours it will maintain its current state in the next life cycle (so if currently dead, stay dead, if currently alive, stay alive)
+	\item If a tile has \textbf{less} than 2 neighbours, the tile we are observing will die in the next life cycle due to under population.
+	\item If a tile has \textbf{more} than 3 neighbours, the tile will also die in the next life cycle but now due to overpopulation.
+	\item If a tile has exactly 3 neighbours our tile---if currently alive---will stay alive or---if currently dead---resurrect.
+	\item The last possibility, a tile has exactly 2 neighbours it will maintain its current state in the next life cycle (so if currently dead, stay dead, if currently alive, stay alive).
 \end{enumerate}
 
-Based on these rules we check each and every tile in our world and calculate their neighbours for the next life cycle.
-
 \section{Methodology}
-\textbf{What are the steps our code goes through?}
 
-Explain the structure of our code
+Now we will discuss the structure and layout of our program, this section focusses on the GPU. For the CPU we have similar functions that we used for the ones discussed in section \ref{ssec:gpu-kernels}. On our CPU we both tried using one-dimensional (flatten) and two-dimensional arrays as representation of our world. For our measurements in section \ref{sec:observations} we used a two-dimensional array for the CPU since the performance was similar.
 
 \subsection{GPU kernels}
-For the CPU we have similar functions that we used for the functions discussed in section \ref{sssec:use_rules} and \ref{sssec:calculate_neighbours}.
+\label{ssec:gpu-kernels}
 
-\subsubsection{Init rng}
-This is a basic kernel function we use to initialize our states to make the random number generation work, this kernel uses the Curand library.
+\textbf{Init rng} \\
+This is a basic kernel function we use to initialize our states to make the random number generation work, this kernel uses the Curand library. We were forced to use this kernel, since this was to only way we found for generating random values on the GPU.
 
-\subsubsection{Use rules}
-\label{sssec:use_rules}
-This kernel function applies the rules we discussed earlier. For this we use an if-else statements. When we have to resurrect an entity we take the average colour that resides in the neighbours array. 
-%TODO is array correct here? Or should it be part of the integer value is used to store the average colour
+\textbf{Use rules}\\
+This kernel function applies the rules we discussed earlier. For this we use a chain of if-else statements. See listing \ref{lst:use-rules} in the appendix.
 
-\subsubsection{Calculate neighbours}
-\label{sssec:calculate_neighbours}
-In this Kernel we first loop through all the neighbouring pixels and count the neighbour whilst also taking the sum of their colour values. We then take the averages of these values based on the counted neighbours and store them as 32bit unsigned integers in the neighbours array.
-%TODO again I think array is not really the best term
+\textbf{Calculate neighbours}\\
+In this kernel function we first loop through all the neighbouring pixels and count the neighbour whilst also taking the sum of their colour values. We provided a code snippet in the appendix, refer to listing \ref{lst:calculate-neighbours}.
 
 \subsection{GUI features}
+Beside our GPU kernels the program also has some CPU function that have to do with the initial conditions of the world.
+
 \textbf{Generate random} \\
-Beside our GPU kernels the program also has some cpu sides function that have to do with initial conditions of the world. One of these is the generateRandom function which generates a random noise pattern of both alive pixels and dead ones. it also makes the alive pixels have a random colour. This function can be called at run time with the key bind R.
+One of these features is the generate random function which generates a random noise pattern of both alive pixels and dead ones. it also makes the alive pixels have a random colour. This function can be called at run time with the R-key.
 
 \textbf{Drawing} \\
-We also implemented the option to draw onto the field to make this 0 player game somewhat intractable. The drawing currently doesn't have randomised colours it uses a fixed shade of green. To have your drawing not disappear instantly we also implemented a pause button which is bound to Space.
+We also implemented the option to draw onto our world to make this 0 player game somewhat intractable. The drawing currently doesn't have randomised colours it uses a fixed shade of green. To have your drawing not disappear instantly we also implemented a pause button which is bound to the Space-key.
 
 \textbf{Clear} \\
-Another important feature is the option to clear the screen which can also be done using the C key.
+Another important feature is the option to clear the screen which can also be done using the C-key.
 
 \section{Bonus features}
-We decided to implement some extra features to make the project a bit more interesting. We added a colour and an image feature.
+We decided to implement some extra features to make the project a bit more interesting, so we added a colour and an image feature.
 
 \subsection{Colour feature}
-This feature gives each living entity a colour value, we add an extra functionality so that in each lifecycle our neighbour calculation also performs additional computation in regards to colour.
+This feature gives each living entity a colour value, this makes our game a lot more interesting to watch.
 
 \textbf{How we determine the colour of entities in following lifecycles?}
 
-In our neighbour calculation we take the average of the red, green and blue values of each of our living neighbours and use these average RGB values as colour for our entity in the next lifecycle.
+In our neighbour calculation we originally took the average of the red, green and blue values of each of our living neighbours and use these average RGB values as colour for our entity in the next lifecycle.
 
 When we tested this feature as is, our colours became \enquote{dull}, this was due to averaging. We tackled this problem by adding colour deviation, for each RGB value we added a random value between -20 and +20.
 
 \textbf{How do we store colour information for our entities?}
 
-We wanted to keep our code as fast as possible so we used a clever way to store the colour values for each entity in an efficient way. We use 32 unsigned integers to store date for each pixel.We store the data such that the first 8 bits contain the value for red, the next 8 pixels contain green and then blue. In the 8 LSB we store the amount of neighbours.
-
+We wanted to keep our code as fast as possible so we used a clever way (if we say so ourselves) to store the colour values for each entity in an efficient way. We use 32 unsigned integers to store data for each pixel. We store the data such that the first 8 bits contain the value for red, the next 8 pixels green and then blue. In the last 8 bits we store the amount of neighbours. This is show in figure \ref{fig:32bituint}. In order to access these values we use shifting operations.
 
 \begin{figure}
 	\centering
@@ -152,14 +146,12 @@ We wanted to keep our code as fast as possible so we used a clever way to store 
 	\label{fig:32bituint}
 \end{figure}
 
-
-
 \subsection{Image feature}
-This featured seemed interesting at first, but in hindsight the result was not what we expected it to be. We simply used the .ppm image of a previous lab assignment and used its array of colour values in our current project.
+This featured seemed interesting at first, but in hindsight the result was not what we expected it to be. We simply used the .ppm image of a previous lab assignment and used its array of colour values in our project.
 
-What we observed when loading the image in is obvious when you think about it, but we did not really think about it very thoroughly. All entities die due to overpopulation in the lifecycle after loading in the image, only new entities are resurrected at the edges of where the image used to be because they all had 3 neighbours there. 
+What we observed when loading the image is obvious when you think about it, but we did not really think about it very thoroughly. All entities of the image die due to overpopulation in the lifecycle after loading in the image. Luckily new entities are resurrected at the edges of where the image used to be because they all had 3 neighbours when the neighbours were calculated.
 
-In the following lifecycle we have two lines of entities (left and right of where the image used to be), on both sides of each line a series of new entities is resurrect (3 neighbours) this results in a thicker line of 3 entities wide. In the following lifecycle the two original lines die, again due to overpopulation and we end up with 4 lines now (because of resurrection). 
+In the following lifecycle we have two lines of entities (left and right of where the image used to be), on both sides of each line a series of new entities is resurrected (3 neighbours) this results in a thicker line of 3 entities wide. In the following lifecycle the two original lines die, again due to overpopulation and we end up with 4 lines now (because of resurrection). 
 
 This process keeps repeating and we get this \enquote{glitch-like} effect shown in figure \ref{fig:dog-glitch}.
 
@@ -178,7 +170,8 @@ This process keeps repeating and we get this \enquote{glitch-like} effect shown 
 \end{figure}
 
 \section{Observations/results}
-As is clear from table \ref{tab:gpu-cpu-comparison} the GPU is clearly dominant in the calculation of the neighbours and the status of each entity. Even for the smaller matrix sizes we would have expected the CPU to be dominant but nonetheless our GPU code performed better. This might be due to our poor programming or just because it deemed to be so.
+\label{sec:observations}
+As is clear from table \ref{tab:gpu-cpu-comparison} the GPU is clearly dominant in the calculation of the neighbours and the fate of each entity. Even for the smaller matrix sizes we would have expected the CPU to be dominant but nonetheless our GPU code performed better. This might be due to our poor programming or just because it deemed to be so.
 
 \begin{table}[htbp]
 	\caption{GPU vs CPU performance comparison}
@@ -197,7 +190,7 @@ As is clear from table \ref{tab:gpu-cpu-comparison} the GPU is clearly dominant 
 		
 		\footnotesize The top row represents the dimension of the matrix, for example 10 means that our world has a dimension of 10x10.
 		
-		\footnotesize The measurements are expressed in milliseconds% moet dit niet seconds zijn ?
+		\footnotesize The measurements are expressed in seconds% moet dit niet seconds zijn ?
 		
 	\end{flushleft}
 \end{table}
@@ -223,14 +216,112 @@ What is shown in table \ref{tab:gpu-cpu-comparison} can also be plotted in a gra
 We can conclude that the CPU Code clearly struggles to keep up with the GPU implementation which is to be expected. it can however keep up fairly well for sizes up to and including 100x100. Considering this implementation is relatively simple when compared to the GPU implementation. All things considered the GPU implementation itself is not that complex either. 
 %Possible performance improvements we did not implement
 \subsection{Improvements}
-Our current rendering is very inefficient. We currently draw our cell by having a rectangle being draw for each living cell. A more efficient way of tackling this issue would be to create textures of the livings cells and render this once each frame in stead of drawing up to our 25 million rectangles. 
+Our current rendering is very inefficient. We currently draw our cell by having a rectangle being draw for each living cell. A more efficient way of tackling this issue would be to create textures of the livings cells and render this once each frame in stead of drawing 25 million rectangles (if we use a 5000x5000 matrix).
 
-Another useful feature would be to have a zoom function since we need large world sizes to have sufficient load but at these large sizes it can be hard to verify if the rules are being applied correctly.
+Another useful feature would have to be a zoom function since we need large world sizes to have sufficient load on our GPU. At these large world sizes it can be hard to verify if the rules are being applied correctly.
 
-Another optimisation we could implement has to do with colour calculation. The current kernel always calculates the colour of each pixel even if that pixel is dead and will remain to be dead. 
+Another optimisation we could implement has to do with colour calculation. The current kernel always calculates the colour of each pixel even if that pixel is dead and will remain to be dead in the next lifecycle, this probably slows down our performance.
 
-We also found that modulo operation is slow on GPU and a possible solution for this could be using branch wrapping.
+We also found that the modulo operation is slow on GPU and a possible solution for this could be to use a technique called branch wrapping.
 
-Last improvements are minor improvements to do with the image function. First improvement would be to make the image size flexible as this is currently hardcoded. A second improvement would be to use a more common format beside the .ppm which it currently uses. Lastly would be to implement a way to make it so the black or darker pixels of an image don't get imported as living cells with a black colour but instead as dead cells to make the whole image function more impactful.
+Last improvements are minor improvements that have to do with the image function. First improvement would be to make the image size flexible as this is currently hardcoded. A second improvement would be to use a more common format beside the .ppm which it currently uses. Lastly, implement a way to make it so that darker coloured pixels don't get imported (from an image) as living cells with a black colour but instead as dead cells. These improvements would create a more versatile image loading function.
+
+
+\appendix
+
+\section{Code Listings}
+
+\subsection{Global Variables}
+\begin{lstlisting}[language=C++, caption=Global Variables]
+#define M 960       // VR width
+#define N 1280       // VR height
+#define C 3         // Colors
+#define OFFSET 16   // Header length
+
+#define length 1080
+#define width 1920
+
+#define window_x 1920
+#define window_y 1080
+
+#define MASK_R 0xff000000
+#define MASK_G 0x00ff0000
+#define MASK_B 0x0000ff00
+#define MASK_N 0x000000ff
+\end{lstlisting}
+
+\subsection{Use Rules Kernel}
+\begin{lstlisting}[language=C++, caption=Use Rules Kernel, label=lst:use-rules]
+__global__ void useRules(u_int32_t *current_doa, u_int32_t *neighbours, u_int32_t *next_doa) {
+	int idx = threadIdx.x + blockIdx.x * blockDim.x;
+	if (idx >= length * width) return;
+	
+	// Pixel per pixel
+	u_int32_t pixel_neighbour = neighbours[idx] & MASK_N;
+	
+	if (pixel_neighbour < 2 || pixel_neighbour > 3) {
+		next_doa[idx] = 0;
+	} else if (pixel_neighbour == 3) {
+		// Always stay alive if neighours == 3
+		next_doa[idx] = neighbours[idx];
+	} else {
+		// If pixel_neighbour == 2
+		next_doa[idx] = current_doa[idx];
+	}
+}
+\end{lstlisting}
+
+\subsection{Calculate Neighbours Kernel}
+\begin{lstlisting}[language=C++, caption=Calculate Neighbours Kernel, label=lst:calculate-neighbours]
+__global__ void calculateNeighbours(u_int32_t *current_doa, u_int32_t *neighbours, int *offsets, curandState *states) {
+	int idx = threadIdx.x + blockIdx.x * blockDim.x;
+	if (idx >= length * width) return;
+	
+	
+	int x = idx % width;
+	int y = idx / width;
+	
+	u_int32_t avg_R = 0;
+	u_int32_t avg_G = 0;
+	u_int32_t avg_B = 0;
+	
+	for(int i = 0; i < 16; i += 2) {
+		int ox = offsets[i];
+		int oy = offsets[i + 1];
+		
+		int nx = (x + ox + width) % width;
+		int ny = (y + oy + length) % length;
+		
+		if (current_doa[nx + ny * width] > 0) { 
+			neighbours[idx] += 1;
+			avg_R += (current_doa[nx + ny * width] & MASK_R) >> 24;
+			avg_G += (current_doa[nx + ny * width] & MASK_G) >> 16;
+			avg_B += (current_doa[nx + ny * width] & MASK_B) >> 8;
+		}
+	}
+	
+	u_int32_t count = neighbours[idx]; // save before overwrite
+	if (count > 0) {
+		curandState localState = states[idx];
+		
+		int var_R = (curand(&localState) % 41 - 20);
+		int var_G = (curand(&localState) % 41 - 20);
+		int var_B = (curand(&localState) % 41 - 20);
+		
+		int val_R = (avg_R / count) + var_R;
+		int val_G = (avg_G / count) + var_G;
+		int val_B = (avg_B / count) + var_B;
+		
+		states[idx] = localState; // save back state
+		
+		neighbours[idx] = ((val_R < 255 && val_R > 50 ? val_R : val_R < 50 ? 60 : 235) << 24)
+		| ((val_G < 255 && val_G > 50 ? val_G : val_G < 50 ? 60 : 235) << 16)
+		| ((val_B < 255 && val_B > 50 ? val_B : val_B < 50 ? 60 : 235) << 8)
+		| count; // preserve count in low byte for useRules
+	} else {
+		neighbours[idx] = 0;
+	}
+}
+\end{lstlisting}
 
 \end{document}
