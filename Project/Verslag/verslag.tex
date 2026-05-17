@@ -103,13 +103,13 @@ Now we will discuss the structure and layout of our program, this section focuss
 \label{ssec:gpu-kernels}
 
 \textbf{Init rng} \\
-This is a basic kernel function we use to initialize our states to make the random number generation work, this kernel uses the Curand library. We were forced to use this kernel, since this was to only way we found for generating random values on the GPU.
+This is a basic kernel function we use to initialize our states to make the random number generation work, this kernel uses the Curand library. We were forced to use this kernel, since this was the only way we found for generating random values on the GPU.
 
 \textbf{Use rules}\\
 This kernel function applies the rules we discussed earlier. For this we use a chain of if-else statements. See listing \ref{lst:use-rules} in the appendix.
 
 \textbf{Calculate neighbours}\\
-In this kernel function we first loop through all the neighbouring pixels and count the neighbour whilst also taking the sum of their colour values. We provided a code snippet in the appendix, refer to listing \ref{lst:calculate-neighbours}.
+In this kernel function we first loop through all the neighbouring pixels and count the neighbours whilst also taking the sum of their colour values. We provided a code snippet in the appendix, refer to listing \ref{lst:calculate-neighbours}.
 
 \subsection{GUI features}
 Beside our GPU kernels the program also has some CPU function that have to do with the initial conditions of the world.
@@ -147,7 +147,7 @@ We wanted to keep our code as fast as possible so we used a clever way (if we sa
 \end{figure}
 
 \subsection{Image feature}
-This featured seemed interesting at first, but in hindsight the result was not what we expected it to be. We simply used the .ppm image of a previous lab assignment and used its array of colour values in our project.
+This feature seemed interesting at first, but in hindsight the result was not what we expected it to be. We simply used the .ppm image of a previous lab assignment and used its array of colour values in our project.
 
 What we observed when loading the image is obvious when you think about it, but we did not really think about it very thoroughly. All entities of the image die due to overpopulation in the lifecycle after loading in the image. Luckily new entities are resurrected at the edges of where the image used to be because they all had 3 neighbours when the neighbours were calculated.
 
@@ -216,7 +216,7 @@ What is shown in table \ref{tab:gpu-cpu-comparison} can also be plotted in a gra
 In conclusion, the CPU implementation performs adequately for smaller data sizes (up to 100x100), but is significantly outperformed by the GPU implementation as the scale increases. This performance gap is expected. Furthermore, while the CPU approach benefits from a simpler design, the GPU implementation manages to deliver superior performance without introducing excessive complexity.
 %Possible performance improvements we did not implement
 \subsection{Improvements}
-Our current rendering is very inefficient. We currently draw our cell by having a rectangle being draw for each living cell. A more efficient way of tackling this issue would be to create textures of the livings cells and render this once each frame in stead of drawing 25 million rectangles (if we use a 5000x5000 matrix).
+Our current rendering is very inefficient. We currently draw our cell by having a rectangle being drawn for each living cell. A more efficient way of tackling this issue would be to create textures of the living cells and render this once each frame in stead of drawing 25 million rectangles (if we use a 5000x5000 matrix).
 
 Another useful feature would have to be a zoom function since we need large world sizes to have sufficient load on our GPU. At these large world sizes it can be hard to verify if the rules are being applied correctly.
 
