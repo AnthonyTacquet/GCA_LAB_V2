@@ -231,7 +231,6 @@ Last improvements are minor improvements that have to do with the image function
 
 \section{Code Listings}
 
-\subsection{Global Variables}
 \begin{lstlisting}[language=C++, caption=Global Variables]
 #define M 960       // VR width
 #define N 1280       // VR height
@@ -250,13 +249,11 @@ Last improvements are minor improvements that have to do with the image function
 #define MASK_N 0x000000ff
 \end{lstlisting}
 
-\subsection{Use Rules Kernel}
 \begin{lstlisting}[language=C++, caption=Use Rules Kernel, label=lst:use-rules]
 __global__ void useRules(u_int32_t *current_doa, u_int32_t *neighbours, u_int32_t *next_doa) {
 	int idx = threadIdx.x + blockIdx.x * blockDim.x;
 	if (idx >= length * width) return;
 	
-	// Pixel per pixel
 	u_int32_t pixel_neighbour = neighbours[idx] & MASK_N;
 	
 	if (pixel_neighbour < 2 || pixel_neighbour > 3) {
@@ -271,12 +268,10 @@ __global__ void useRules(u_int32_t *current_doa, u_int32_t *neighbours, u_int32_
 }
 \end{lstlisting}
 
-\subsection{Calculate Neighbours Kernel}
 \begin{lstlisting}[language=C++, caption=Calculate Neighbours Kernel, label=lst:calculate-neighbours]
 __global__ void calculateNeighbours(u_int32_t *current_doa, u_int32_t *neighbours, int *offsets, curandState *states) {
 	int idx = threadIdx.x + blockIdx.x * blockDim.x;
 	if (idx >= length * width) return;
-	
 	
 	int x = idx % width;
 	int y = idx / width;
