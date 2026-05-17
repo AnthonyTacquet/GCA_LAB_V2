@@ -213,7 +213,7 @@ What is shown in table \ref{tab:gpu-cpu-comparison} can also be plotted in a gra
 \section{Conclusion}
 
 %What we learned
-We can conclude that the CPU Code clearly struggles to keep up with the GPU implementation which is to be expected. it can however keep up fairly well for sizes up to and including 100x100. Considering this implementation is relatively simple when compared to the GPU implementation. All things considered the GPU implementation itself is not that complex either. 
+In conclusion, the CPU implementation performs adequately for smaller data sizes (up to 100x100), but is significantly outperformed by the GPU implementation as the scale increases. This performance gap is expected. Furthermore, while the CPU approach benefits from a simpler design, the GPU implementation manages to deliver superior performance without introducing excessive complexity.
 %Possible performance improvements we did not implement
 \subsection{Improvements}
 Our current rendering is very inefficient. We currently draw our cell by having a rectangle being draw for each living cell. A more efficient way of tackling this issue would be to create textures of the livings cells and render this once each frame in stead of drawing 25 million rectangles (if we use a 5000x5000 matrix).
